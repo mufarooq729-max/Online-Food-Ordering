@@ -1,0 +1,15 @@
+{
+  "name": "foodiego",
+  "version": "1.0.0",
+  "description": "Lahore's Favorite Food Delivery Platform",
+  "scripts": {
+    "start": "cd server && npm start",
+    "dev": "cd server && npm run dev",
+    "install-all": "cd server && npm install",
+    "update-images": "node update_images_v2.js",
+    "create-sample": "node server/create_sample_restaurant.js"
+  },
+  "dependencies": {
+    "dotenv": "^17.4.2"
+  }
+}

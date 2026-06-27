@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Market | FoodieGo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&family=Fredoka+One&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .bubble-font { font-family: 'Fredoka One', cursive; }
+        .glass { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.3); }
+        .card-hover:hover { transform: translateY(-10px); box-shadow: 0 30px 60px -12px rgba(0,0,0,0.15); }
+        /* .bg-customer { background-image: linear-gradient(rgba(255,255,255,0.85), rgba(255,255,255,0.85)), url('https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1920&q=80'); } */
+        
+        @keyframes skeleton-shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .skeleton { 
+            background: linear-gradient(90deg, rgba(226, 232, 240, 0.5) 25%, rgba(226, 232, 240, 0.8) 50%, rgba(226, 232, 240, 0.5) 75%);
+            background-size: 200% 100%;
+            animation: skeleton-shimmer 2s infinite linear;
+        }
+        .skeleton-title { height: 1.5rem; border-radius: 0.5rem; margin-bottom: 0.75rem; }
+        .skeleton-text { height: 0.75rem; border-radius: 0.25rem; margin-bottom: 0.5rem; }
+    </style>
+</head>
+<body id="mainBody" class="bg-customer bg-cover bg-fixed min-h-screen transition-all duration-1000 text-slate-900">
+
+    <nav class="glass sticky top-4 max-w-3xl mx-auto z-50 rounded-2xl px-5 py-2 flex justify-between items-center border-white/10">
+        <div class="flex items-center gap-3">
+            <a href="../index.html" class="flex items-center gap-2 hover:opacity-80 transition-opacity">
+                <div class="bg-slate-900 w-7 h-7 rounded-lg flex items-center justify-center text-white">
+                    <i class="fa-solid fa-fire-burner text-[10px]"></i>
+                </div>
+                <div>
+                    <span class="bubble-font text-sm tracking-tight text-slate-900">Foodie<span class="text-orange-600">Go</span></span>
+                    <p class="text-[8px] font-black uppercase tracking-widest text-slate-400">Lahore Market</p>
+                </div>
+            </a>
+            <div class="hidden lg:flex items-center ml-4 bg-white/50 rounded-xl px-3 py-1.5 border border-white/20">
+                <i class="fa-solid fa-magnifying-glass text-slate-400 text-[10px]"></i>
+                <input type="text" id="nav-product-search" placeholder="Search food..." class="bg-transparent border-none outline-none text-[10px] font-bold ml-2 w-40 placeholder:text-slate-400">
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-4">
+            <!-- AI Assistant Button -->
+            <button onclick="toggleAIAssistant()" class="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center hover:bg-orange-600 hover:text-white transition-all shadow-lg shadow-orange-100 group relative" title="AI Assistant">
+                <i class="fa-solid fa-robot text-lg group-hover:animate-bounce"></i>
+                <span class="absolute -top-1 -right-1 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></span>
+            </button>
+
+            <div class="relative group">
+                <button class="flex items-center gap-3 focus:outline-none">
+                    <div class="hidden md:flex flex-col items-end">
+                        <p id="user-name-nav" class="font-black text-[10px] uppercase tracking-widest">Customer Name</p>
+                        <div class="flex items-center gap-2">
+                            <span class="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                            <span class="text-[8px] font-bold text-green-600 uppercase tracking-tighter">Active Now</span>
+                        </div>
+                    </div>
+                    <div id="nav-profile-img-container" class="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center text-white hover:bg-slate-800 transition-all border border-white/10 overflow-hidden">
+                        <img id="nav-profile-img" src="" class="w-full h-full object-cover hidden">
+                        <i id="nav-profile-icon" class="fa-solid fa-user-ninja text-xs"></i>
+                    </div>
+                </button>
+                <div class="absolute right-0 mt-2 w-56 bg-white rounded-2xl border border-slate-100 py-3 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-[100] transform origin-top-right group-hover:translate-y-0 translate-y-2">
+                    <div class="px-6 py-2 border-b border-slate-50 mb-2">
+                    <p id="user-name-dropdown" class="text-[10px] font-black text-slate-900 uppercase tracking-widest">User Name</p>
+                    <p class="text-[8px] font-bold text-slate-400 uppercase tracking-tighter">Premium Member</p>
+                </div>
+                <a href="index.html" class="flex items-center gap-3 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-orange-600 bg-orange-50 transition-all">
+                    <i class="fa-solid fa-gauge-high w-4"></i> Go to Dashboard
+                </a>
+                <a href="#" onclick="showProfile()" class="flex items-center gap-3 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition-all">
+                    <i class="fa-solid fa-user-circle w-4"></i> My Profile
+                </a>
+                    <a href="#" class="flex items-center gap-3 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition-all">
+                        <i class="fa-solid fa-clock-rotate-left w-4"></i> Order History
+                    </a>
+                    <div class="border-t border-slate-50 my-1"></div>
+                    <a href="../restaurant/dashboard.html" class="flex items-center gap-3 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition-all">
+                        <i class="fa-solid fa-utensils w-4"></i> Switch to Kitchen
+                    </a>
+                    <a href="../riders/dashboard.html" class="flex items-center gap-3 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition-all">
+                        <i class="fa-solid fa-motorcycle w-4"></i> Switch to Rider
+                    </a>
+                    <button onclick="logout()" class="w-full flex items-center gap-3 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-red-500 hover:bg-red-50 transition-all border-t border-slate-50 mt-1">
+                        <i class="fa-solid fa-power-off w-4"></i> Logout System
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+<br>
+<br>
+    <main id="view-container" class="max-w-7xl mx-auto p-4 md:p-8">
+        <div class="flex flex-col md:flex-row justify-between items-end mb-12 gap-6">
+            <div class="max-w-xl">
+                <div class="flex flex-wrap gap-3 mb-4">
+                    <div class="inline-flex items-center gap-2 bg-orange-100 text-orange-600 px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">
+                        <span class="w-2 h-2 bg-orange-600 rounded-full animate-pulse"></span>
+                        Live in Lahore
+                    </div>
+                    <div onclick="showProfile()" class="cursor-pointer inline-flex items-center gap-3 bg-white/50 backdrop-blur px-4 py-1.5 rounded-full border border-white/20 group hover:bg-orange-600 transition-all duration-500">
+                        <span class="text-[9px] font-black uppercase text-slate-500 group-hover:text-white/80 tracking-widest">Profile:</span>
+                        <div class="w-24 bg-slate-200 group-hover:bg-white/20 h-1.5 rounded-full overflow-hidden">
+                            <div id="dashboard-completion-bar" class="bg-orange-600 group-hover:bg-white h-full transition-all duration-700" style="width: 0%"></div>
+                        </div>
+                        <span id="dashboard-completion-text" class="text-[9px] font-black text-orange-600 group-hover:text-white">0%</span>
+                    </div>
+                </div>
+                <h1 class="text-5xl md:text-6xl font-black leading-none">Hungry? We got <br><span class="text-orange-600">you covered.</span></h1>
+            </div>
+            <div class="glass p-6 rounded-[2.5rem] flex items-center gap-6 shadow-2xl border-white/50 group hover:bg-slate-900 transition-all duration-500">
+                <div class="text-right">
+                    <p class="text-[10px] font-black uppercase text-slate-400 group-hover:text-slate-500">Total Order</p>
+                    <p id="cart-total" class="text-2xl font-black group-hover:text-white">Rs. 0</p>
+                </div>
+                <button onclick="window.location.href='cart.html'" class="bg-orange-600 text-white px-8 py-4 rounded-2xl font-black uppercase tracking-tighter hover:scale-105 transition-all shadow-lg shadow-orange-200">View Cart</button>
+            </div>
+        </div>
+
+        <!-- Active Orders Section -->
+        <div id="active-orders-section" class="mb-12 hidden">
+            <h2 class="text-xl font-black mb-6 flex items-center gap-3">
+                <span class="w-2 h-2 bg-orange-600 rounded-full animate-ping"></span>
+                Active Orders
+            </h2>
+            <div id="active-orders-container" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Active orders will be loaded here -->
+            </div>
+        </div>
+
+        <!-- Order History Section -->
+        <div id="history-section" class="mb-12 hidden">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-black flex items-center gap-3">
+                    <i class="fa-solid fa-clock-rotate-left text-slate-400"></i>
+                    Recent History
+                </h2>
+                <button onclick="toggleHistory()" id="history-toggle-btn" class="text-[10px] font-black uppercase text-slate-400 hover:text-orange-600">Show All</button>
+            </div>
+            <div id="history-container" class="grid grid-cols-1 gap-6 opacity-60">
+                <!-- History orders will be loaded here -->
+            </div>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="mb-12 relative group max-w-2xl">
+            <i class="fa-solid fa-magnifying-glass absolute left-8 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-orange-600 transition-colors"></i>
+            <input type="text" id="product-search" placeholder="Search for burgers, pizza, or your favorite dish..." class="w-full bg-white border-2 border-slate-100 rounded-[2.5rem] py-6 pl-16 pr-8 text-sm font-bold shadow-xl shadow-slate-200/50 focus:border-orange-600 outline-none transition-all placeholder-slate-400">
+        </div>
+
+        <!-- Category Bar -->
+        <div class="flex gap-4 overflow-x-auto pb-8 no-scrollbar">
+            <button onclick="filterCategory('All')" class="category-btn bg-slate-900 text-white px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest shadow-xl whitespace-nowrap">All Foods</button>
+            <button onclick="filterCategory('Burgers')" class="category-btn glass text-slate-500 px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-orange-600 hover:text-white transition-all whitespace-nowrap">🍔 Burgers</button>
+            <button onclick="filterCategory('Pizza')" class="category-btn glass text-slate-500 px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-orange-600 hover:text-white transition-all whitespace-nowrap">🍕 Pizza</button>
+            <button onclick="filterCategory('Desi')" class="category-btn glass text-slate-500 px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-orange-600 hover:text-white transition-all whitespace-nowrap">🍲 Desi</button>
+            <button onclick="filterCategory('Desserts')" class="category-btn glass text-slate-500 px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-orange-600 hover:text-white transition-all whitespace-nowrap">🍦 Desserts</button>
+            <button onclick="filterCategory('Drinks')" class="category-btn glass text-slate-500 px-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-orange-600 hover:text-white transition-all whitespace-nowrap">🥤 Drinks</button>
+        </div>
+        
+        <div id="product-grid" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-8">
+            <!-- Products will be loaded here -->
+            <div class="col-span-full text-center py-20">
+                <i class="fa-solid fa-circle-notch fa-spin text-4xl text-orange-600"></i>
+                <p class="mt-4 font-bold text-slate-500">Loading delicious food...</p>
+            </div>
+        </div>
+    </main>
+
+    <footer class="mt-12 mb-8 text-center">
+        <p class="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Sponsored by Grezorea Corporation</p>
+    </footer>
+
+    <!-- Customer Profile Modal -->
+    <div id="profileModal" class="fixed inset-0 bg-slate-900/95 backdrop-blur-xl z-[110] hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white text-slate-900 w-full max-w-2xl p-10 rounded-[3rem] relative border border-slate-200 shadow-2xl my-10">
+            <button onclick="hideProfile()" class="absolute top-8 right-8 text-slate-400 hover:text-slate-900 transition-colors"><i class="fa-solid fa-times text-2xl"></i></button>
+            
+            <div class="flex flex-col md:flex-row gap-10">
+                <!-- Sidebar: Status & Info -->
+                <div class="w-full md:w-1/3 space-y-8">
+                    <div class="relative group">
+                        <div class="w-full aspect-square bg-slate-50 rounded-[2.5rem] overflow-hidden border-2 border-slate-100 group-hover:border-orange-500 transition-all">
+                            <img id="profile-pic-preview" src="https://via.placeholder.com/300" class="w-full h-full object-cover">
+                            <label class="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-all cursor-pointer">
+                                <i class="fa-solid fa-camera text-3xl text-white"></i>
+                                <input type="file" id="profile-pic-input" class="hidden" onchange="uploadProfileImage(this, 'profileImage')">
+                            </label>
+                        </div>
+                        <button type="button" onclick="document.getElementById('profile-pic-input').click()" class="w-full mt-4 bg-slate-50 border border-slate-100 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 transition-all">
+                            <i class="fa-solid fa-cloud-arrow-up mr-2"></i> Change Photo
+                        </button>
+                    </div>
+
+                    <div class="bg-slate-50 p-6 rounded-[2rem] border border-slate-100">
+                        <p class="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-4">Profile Completion</p>
+                        <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden mb-2">
+                            <div id="profile-completion-bar" class="bg-orange-600 h-full rounded-full transition-all duration-1000" style="width: 0%"></div>
+                        </div>
+                        <p id="profile-completion-text" class="text-[10px] font-black text-orange-600">0% Complete</p>
+                    </div>
+                </div>
+
+                <!-- Main Content: Form -->
+                <div class="w-full md:w-2/3">
+                    <h2 class="text-3xl font-black mb-2">My <span class="text-orange-600">Profile</span></h2>
+                    <p class="text-slate-400 text-sm mb-10">Keep your information up to date for faster checkouts.</p>
+                    
+                    <form id="profileForm" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Full Name</label>
+                                <input type="text" name="name" id="profile-name" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Email Address</label>
+                                <input type="email" id="profile-email" readonly class="w-full bg-slate-100 border border-slate-100 rounded-2xl p-4 text-sm outline-none font-bold text-slate-500 cursor-not-allowed">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Phone Number</label>
+                                <input type="text" name="phone" id="profile-phone" placeholder="03XXXXXXXXX" maxlength="11" oninput="this.value = this.value.replace(/[^0-9]/g, '')" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">City</label>
+                                <input type="text" name="city" id="profile-city" placeholder="Lahore" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Delivery Address</label>
+                            <textarea name="address" id="profile-address" rows="3" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold resize-none"></textarea>
+                        </div>
+
+                        <button type="submit" class="w-full bg-slate-900 text-white py-6 rounded-3xl font-black uppercase tracking-widest hover:bg-orange-600 transition-all shadow-xl">
+                            Update Profile
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Assistant Sidebar -->
+    <div id="ai-sidebar" class="fixed right-0 top-0 h-full w-[400px] bg-white shadow-2xl z-[120] transform translate-x-full transition-transform duration-500 flex flex-col border-l border-slate-100">
+        <div class="p-6 border-b border-slate-50 flex justify-between items-center bg-slate-900 text-white">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-orange-600 rounded-xl flex items-center justify-center">
+                    <i class="fa-solid fa-robot"></i>
+                </div>
+                <div>
+                    <h3 class="font-black text-sm uppercase tracking-widest">FoodieGo AI</h3>
+                    <p class="text-[8px] font-bold text-orange-400 uppercase tracking-tighter">Your Smart Food Assistant</p>
+                </div>
+            </div>
+            <button onclick="toggleAIAssistant()" class="text-white/50 hover:text-white transition-colors">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+
+        <div id="ai-messages" class="flex-1 overflow-y-auto p-6 space-y-4 bg-slate-50/50 custom-scrollbar">
+            <!-- AI Welcome Message -->
+            <div class="flex gap-3">
+                <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center text-white shrink-0">
+                    <i class="fa-solid fa-robot text-[10px]"></i>
+                </div>
+                <div class="bg-white p-4 rounded-2xl rounded-tl-none border border-slate-100 shadow-sm max-w-[85%]">
+                    <p class="text-xs font-bold text-slate-700 leading-relaxed">
+                        Hello! I'm your FoodieGo AI assistant. How can I help you with your orders or find something delicious today? 🍔
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-6 bg-white border-t border-slate-100">
+            <form id="ai-form" class="relative group" onsubmit="sendAIMessage(event)">
+                <input type="text" id="ai-input" placeholder="Ask anything about FoodieGo..." class="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 pl-6 pr-14 text-xs font-bold focus:border-orange-600 outline-none transition-all">
+                <button type="submit" class="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-slate-900 text-white rounded-xl flex items-center justify-center hover:bg-orange-600 transition-all">
+                    <i class="fa-solid fa-paper-plane text-[10px]"></i>
+                </button>
+            </form>
+            <p class="text-center mt-4 text-[8px] font-bold text-slate-400 uppercase tracking-widest">Powered by Gemini 2.0</p>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-10 right-10 z-[300] transform translate-y-20 opacity-0 transition-all duration-500">
+        <div class="glass border-l-4 border-orange-600 p-6 rounded-2xl flex items-center gap-4 min-w-[300px]">
+            <div id="toast-icon" class="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center text-orange-600">
+                <i class="fa-solid fa-bell"></i>
+            </div>
+            <div>
+                <p id="toast-title" class="font-black text-sm text-slate-900">Notification</p>
+                <p id="toast-desc" class="text-xs text-slate-500 font-bold uppercase tracking-widest">Action performed</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let user = JSON.parse(localStorage.getItem('user'));
+        let token = localStorage.getItem('token');
+        let cart = JSON.parse(localStorage.getItem('cart')) || [];
+
+        function toggleAIAssistant() {
+            const sidebar = document.getElementById('ai-sidebar');
+            sidebar.classList.toggle('translate-x-full');
+        }
+
+        async function sendAIMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('ai-input');
+            const messagesContainer = document.getElementById('ai-messages');
+            const message = input.value.trim();
+
+            if (!message) return;
+
+            // Add user message
+            messagesContainer.innerHTML += `
+                <div class="flex gap-3 justify-end">
+                    <div class="bg-orange-600 text-white p-4 rounded-2xl rounded-tr-none shadow-sm max-w-[85%]">
+                        <p class="text-xs font-bold leading-relaxed">${message}</p>
+                    </div>
+                </div>
+            `;
+
+            input.value = '';
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            // Add loading state
+            const loadingId = 'ai-loading-' + Date.now();
+            messagesContainer.innerHTML += `
+                <div id="${loadingId}" class="flex gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center text-white shrink-0">
+                        <i class="fa-solid fa-robot text-[10px]"></i>
+                    </div>
+                    <div class="bg-white p-4 rounded-2xl rounded-tl-none border border-slate-100 shadow-sm">
+                        <i class="fa-solid fa-circle-notch fa-spin text-orange-600 text-xs"></i>
+                    </div>
+                </div>
+            `;
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+            try {
+                const res = await fetch('/api/v1/ai/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        message,
+                        context: {
+                            currentView: 'customer-dashboard',
+                            cartTotal: cart.length
+                        }
+                    })
+                });
+
+                const data = await res.json();
+                document.getElementById(loadingId).remove();
+
+                if (data.success) {
+                    messagesContainer.innerHTML += `
+                        <div class="flex gap-3">
+                            <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center text-white shrink-0">
+                                <i class="fa-solid fa-robot text-[10px]"></i>
+                            </div>
+                            <div class="bg-white p-4 rounded-2xl rounded-tl-none border border-slate-100 shadow-sm max-w-[85%]">
+                                <p class="text-xs font-bold text-slate-700 leading-relaxed">${data.data.replace(/\n/g, '<br>')}</p>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    throw new Error(data.error || 'AI request failed');
+                }
+            } catch (err) {
+                if (document.getElementById(loadingId)) document.getElementById(loadingId).remove();
+                messagesContainer.innerHTML += `
+                    <div class="flex gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-red-500 flex items-center justify-center text-white shrink-0">
+                            <i class="fa-solid fa-triangle-exclamation text-[10px]"></i>
+                        </div>
+                        <div class="bg-red-50 p-4 rounded-2xl rounded-tl-none border border-red-100 shadow-sm max-w-[85%]">
+                            <p class="text-[10px] font-black text-red-600 uppercase mb-1 tracking-widest">Error Occurred</p>
+                            <p class="text-xs font-bold text-red-600 leading-relaxed">${err.message}</p>
+                            <button onclick="this.closest('.flex').previousElementSibling.querySelector('button')?.click()" class="mt-2 text-[8px] font-black uppercase text-red-500 hover:underline">Try Again</button>
+                        </div>
+                    </div>
+                `;
+            }
+            messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
+
+        if(!token || user.role !== 'customer') window.location.href = 'login.html';
+
+        function updateUI() {
+            document.getElementById('user-name-dropdown').innerText = user.name;
+            if (document.getElementById('user-name-nav')) {
+                document.getElementById('user-name-nav').innerText = user.name;
+            }
+            
+            // Update Nav Profile Image
+            const navImg = document.getElementById('nav-profile-img');
+            const navIcon = document.getElementById('nav-profile-icon');
+            if (user.profileImage) {
+                navImg.src = user.profileImage;
+                navImg.classList.remove('hidden');
+                navIcon.classList.add('hidden');
+            } else {
+                const dicebearUrl = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.name)}`;
+                navImg.src = dicebearUrl;
+                navImg.classList.remove('hidden');
+                navIcon.classList.add('hidden');
+            }
+            
+            updateProfileCompletion();
+        }
+        updateUI();
+
+        // Socket.io Real-time Updates
+        const socket = io();
+        if (user) {
+            socket.emit('join', user._id || user.id);
+            socket.on('orderUpdated', (updatedOrder) => {
+                console.log('Order updated via socket:', updatedOrder);
+                loadActiveOrders();
+                loadHistory();
+                // If tracking modal is open, it will handle itself or we can refresh
+                if (document.getElementById('tracking-modal')) {
+                    updateTrackingStatus(updatedOrder._id || updatedOrder.id);
+                }
+            });
+            socket.on('newOrder', (order) => {
+                loadActiveOrders();
+            });
+        }
+        
+        // Update cart total on load
+        updateCartTotal();
+        loadActiveOrders();
+
+        // Check for direct checkout from product view
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('checkout') === 'true' && cart.length > 0) {
+            setTimeout(checkout, 1000);
+        }
+
+        // Initial skeleton load
+        function showSkeletons(target = 'products') {
+            if (target === 'products') {
+                const grid = document.getElementById('product-grid');
+                grid.innerHTML = Array(8).fill(0).map(() => `
+                    <div class="glass p-8 rounded-[3rem] border-white/50 flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-start mb-6">
+                                <div class="w-20 h-20 bg-slate-100 rounded-3xl skeleton"></div>
+                                <div class="w-16 h-4 bg-slate-100 rounded-full skeleton"></div>
+                            </div>
+                            <div class="skeleton-title skeleton w-3/4"></div>
+                            <div class="skeleton-text skeleton w-full"></div>
+                            <div class="skeleton-text skeleton w-1/2"></div>
+                            
+                            <div class="flex items-center gap-4 mt-6">
+                                <div class="w-10 h-3 bg-slate-100 rounded skeleton"></div>
+                                <div class="w-10 h-3 bg-slate-100 rounded skeleton"></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center mt-8">
+                            <div class="w-16 h-8 bg-slate-100 rounded skeleton"></div>
+                            <div class="w-12 h-12 bg-slate-100 rounded-2xl skeleton"></div>
+                        </div>
+                    </div>
+                `).join('');
+            } else if (target === 'active') {
+                const container = document.getElementById('active-orders-container');
+                container.innerHTML = Array(2).fill(0).map(() => `
+                    <div class="glass p-6 rounded-[2.5rem] border-white/50 flex items-center justify-between">
+                        <div class="flex items-center gap-6">
+                            <div class="w-16 h-16 bg-slate-100 rounded-2xl skeleton"></div>
+                            <div>
+                                <div class="skeleton w-32 h-4 mb-2 rounded"></div>
+                                <div class="skeleton w-24 h-3 rounded"></div>
+                            </div>
+                        </div>
+                        <div class="w-10 h-10 rounded-xl bg-slate-100 skeleton"></div>
+                    </div>
+                `).join('');
+            } else if (target === 'history') {
+                const container = document.getElementById('history-container');
+                container.innerHTML = Array(3).fill(0).map(() => `
+                    <div class="glass p-6 rounded-[2rem] border-white/50">
+                        <div class="flex justify-between items-start mb-4">
+                            <div class="w-12 h-12 bg-slate-100 rounded-2xl skeleton"></div>
+                            <div class="skeleton w-16 h-4 rounded-full"></div>
+                        </div>
+                        <div class="skeleton w-3/4 h-4 mb-1 rounded"></div>
+                        <div class="skeleton w-1/2 h-3 mb-4 rounded"></div>
+                        <div class="pt-4 border-t border-slate-100 flex justify-between">
+                            <div class="skeleton w-16 h-4 rounded"></div>
+                            <div class="skeleton w-6 h-4 rounded"></div>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        async function loadActiveOrders() {
+            showSkeletons('active');
+            try {
+                const res = await fetch('/api/v1/orders', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                const section = document.getElementById('active-orders-section');
+                const container = document.getElementById('active-orders-container');
+                
+                const activeOrders = data.data.filter(o => ['pending', 'preparing', 'ready', 'accepted', 'at_restaurant', 'picked_up', 'on_way'].includes(o.status));
+                
+                if (activeOrders.length > 0) {
+                    section.classList.remove('hidden');
+                    container.innerHTML = activeOrders.map(o => `
+                        <div onclick="window.location.href='track-order.html?id=${o._id || o.id}'" class="glass p-6 rounded-[2.5rem] border-white/50 flex items-center justify-between group cursor-pointer hover:bg-slate-900 transition-all duration-500">
+                            <div class="flex items-center gap-6">
+                                <div class="w-16 h-16 bg-orange-600 rounded-2xl flex items-center justify-center text-2xl text-white shadow-lg group-hover:rotate-12 transition-all">
+                                    <i class="fa-solid fa-truck-fast"></i>
+                                </div>
+                                <div>
+                                    <div class="flex items-center gap-3 mb-1">
+                                        <p class="text-sm font-black group-hover:text-white transition-colors">Order #${(o._id || o.id).substring(0,8)}</p>
+                                        <span class="bg-orange-100 text-orange-600 px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest group-hover:bg-orange-600 group-hover:text-white transition-all">${o.status}</span>
+                                    </div>
+                                    <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest">Rs. ${o.totalPrice} • ${o.items.length} items</p>
+                                </div>
+                            </div>
+                            <div class="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center text-orange-600 group-hover:bg-orange-600 group-hover:text-white transition-all">
+                                <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    section.classList.add('hidden');
+                }
+            } catch (err) {
+                console.error('Failed to load active orders:', err);
+            }
+        }
+
+        // Auto refresh active orders
+        setInterval(loadActiveOrders, 10000);
+        loadHistory();
+
+        async function loadHistory() {
+            showSkeletons('history');
+            try {
+                const res = await fetch('/api/v1/orders', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                const container = document.getElementById('history-container');
+                const section = document.getElementById('history-section');
+                
+                const historyOrders = data.data.filter(o => ['delivered', 'cancelled'].includes(o.status));
+                
+                if (historyOrders.length > 0) {
+                    section.classList.remove('hidden');
+                    container.innerHTML = historyOrders.map(o => `
+                        <div onclick="window.location.href='track-order.html?id=${o._id || o.id}'" class="glass p-6 rounded-[2rem] border-white/50 group cursor-pointer hover:bg-slate-900 transition-all duration-500">
+                            <div class="flex justify-between items-start mb-4">
+                                <div class="w-12 h-12 bg-slate-100 rounded-2xl flex items-center justify-center text-xl group-hover:bg-white/10 group-hover:text-white transition-all">
+                                    <i class="fa-solid fa-clock-rotate-left"></i>
+                                </div>
+                                <span class="text-[8px] font-black uppercase tracking-widest px-2 py-1 rounded-full ${o.status === 'delivered' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}">${o.status}</span>
+                            </div>
+                            <p class="text-xs font-black group-hover:text-white mb-1">Order #${(o._id || o.id).substring(0,8)}</p>
+                            <p class="text-[10px] text-slate-400 font-bold uppercase tracking-widest mb-4">${new Date(o.createdAt).toLocaleDateString()}</p>
+                            <div class="flex justify-between items-center pt-4 border-t border-slate-100 group-hover:border-white/10">
+                                <span class="text-xs font-black group-hover:text-white">Rs. ${o.totalPrice}</span>
+                                <i class="fa-solid fa-chevron-right text-[8px] text-slate-300 group-hover:text-white"></i>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch (err) {
+                console.error('Failed to load history:', err);
+            }
+        }
+
+        function toggleHistory() {
+            const container = document.getElementById('history-container');
+            const btn = document.getElementById('history-toggle-btn');
+            if (container.classList.contains('grid-cols-1')) {
+                container.classList.remove('grid-cols-1');
+                container.classList.add('md:grid-cols-3');
+                btn.innerText = 'Collapse';
+            } else {
+                container.classList.remove('md:grid-cols-3');
+                container.classList.add('grid-cols-1');
+                btn.innerText = 'Show All';
+            }
+        }
+
+        // Search Debounce Logic
+        // Handled by handleSearch at the bottom
+
+        async function loadProducts(category = 'All', search = '') {
+            showSkeletons('products');
+            try {
+                const res = await fetch('/api/v1/products');
+                const data = await res.json();
+                const grid = document.getElementById('product-grid');
+                
+                let filteredData = data.data;
+                
+                // Filter by category
+                if (category !== 'All') {
+                    filteredData = filteredData.filter(i => i.category === category);
+                }
+                
+                // Filter by search term
+                if (search) {
+                    filteredData = filteredData.filter(i => 
+                        i.name.toLowerCase().includes(search) || 
+                        (i.description && i.description.toLowerCase().includes(search)) ||
+                        (i.category && i.category.toLowerCase().includes(search))
+                    );
+                }
+                
+                if (data.success && filteredData.length > 0) {
+                    grid.innerHTML = filteredData.map(i => `
+                        <div onclick="viewProduct('${i._id}')" class="glass p-8 rounded-[3rem] card-hover transition-all group border-white/50 relative overflow-hidden flex flex-col justify-between cursor-pointer">
+                            <div class="absolute top-0 right-0 w-32 h-32 bg-orange-500/5 rounded-full -mr-16 -mt-16 group-hover:scale-150 transition-all duration-700"></div>
+                            
+                            <div>
+                                <div class="flex justify-between items-start mb-6">
+                                    <div class="w-20 h-20 bg-white rounded-3xl flex items-center justify-center text-4xl shadow-inner group-hover:rotate-12 transition-all overflow-hidden">
+                                        ${i.images && i.images.length > 0 ? `<img src="${i.images[0]}" class="w-full h-full object-cover rounded-3xl" onerror="this.src='../img/placeholder-food.jpg'">` : 
+                                          (i.image ? `<img src="${i.image}" class="w-full h-full object-cover rounded-3xl" onerror="this.src='../img/placeholder-food.jpg'">` : '🍔')}
+                                    </div>
+                                    <div class="bg-orange-100 text-orange-600 px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest">
+                                        ${i.category || 'Popular'}
+                                    </div>
+                                </div>
+                                <h3 class="text-xl font-black group-hover:text-orange-600 transition-colors">${i.name}</h3>
+                                <p class="text-slate-400 mt-2 font-medium text-xs line-clamp-2 leading-relaxed">${i.description || 'Freshly prepared with premium ingredients.'}</p>
+                                
+                                <div class="flex items-center gap-4 mt-6">
+                                    <div class="flex items-center gap-1.5">
+                                        <i class="fa-solid fa-star text-orange-500 text-[10px]"></i>
+                                        <span class="text-[10px] font-black">${i.rating || '4.8'}</span>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 text-slate-400">
+                                        <i class="fa-solid fa-clock text-[10px]"></i>
+                                        <span class="text-[10px] font-bold">25m</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="flex justify-between items-center mt-8">
+                                <div class="flex flex-col">
+                                    <span class="text-[8px] font-black text-slate-400 uppercase tracking-widest">Price</span>
+                                    <span class="text-xl font-black">Rs. ${i.price + 50}</span>
+                                </div>
+                                <button onclick="event.stopPropagation(); addToCart('${i._id}', '${i.name}', ${i.price + 50}, '${i.restaurant_id}', '${i.images && i.images.length > 0 ? i.images[0] : (i.image || '')}')" class="bg-slate-900 text-white w-12 h-12 rounded-2xl hover:bg-orange-600 hover:scale-110 transition-all shadow-lg shadow-slate-200">
+                                    <i class="fa-solid fa-plus"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    grid.innerHTML = `<div class="col-span-full text-center py-20 glass rounded-[3rem]">
+                        <p class="text-slate-500 font-bold">No products available in this category.</p>
+                    </div>`;
+                }
+            } catch (err) {
+                console.error('Failed to load products:', err);
+            }
+        }
+
+        function viewProduct(id) {
+            window.location.href = `product-view.html?id=${id}`;
+        }
+
+        function filterCategory(category) {
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.classList.remove('bg-slate-900', 'text-white');
+                btn.classList.add('glass', 'text-slate-500');
+            });
+            event.currentTarget.classList.remove('glass', 'text-slate-500');
+            event.currentTarget.classList.add('bg-slate-900', 'text-white');
+            loadProducts(category);
+        }
+
+        function addToCart(id, name, price, restaurant_id, image) {
+            cart.push({ id, name, price, restaurant_id, image });
+            localStorage.setItem('cart', JSON.stringify(cart));
+            updateCartTotal();
+            
+            // Visual feedback
+            const btn = event.currentTarget;
+            const original = btn.innerHTML;
+            btn.innerHTML = '<i class="fa-solid fa-check text-sm"></i>';
+            btn.classList.replace('bg-slate-900', 'bg-green-500');
+            setTimeout(() => {
+                btn.innerHTML = original;
+                btn.classList.replace('bg-green-500', 'bg-slate-900');
+            }, 1000);
+        }
+
+        function updateCartTotal() {
+            const total = cart.reduce((acc, item) => acc + item.price, 0);
+            document.getElementById('cart-total').innerText = `Rs. ${total}`;
+            localStorage.setItem('cart', JSON.stringify(cart));
+        }
+
+
+        // Sound Notification System
+        function playNotificationSound(type) {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            
+            if (type === 'success') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1760, ctx.currentTime + 0.1);
+            } else if (type === 'update') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(440, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.1);
+            }
+            
+            gain.gain.setValueAtTime(0.1, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+            
+            osc.start();
+            osc.stop(ctx.currentTime + 0.5);
+        }
+
+        async function checkout() {
+            if (cart.length === 0) return alert('Cart is empty!');
+            
+            // Step 1: Confirm Details & Location
+            const overlay = document.createElement('div');
+            overlay.className = 'fixed inset-0 bg-slate-900/90 backdrop-blur-md z-[100] flex items-center justify-center p-6';
+            overlay.innerHTML = `
+                <div class="bg-white w-full max-w-lg rounded-[3rem] p-10 shadow-2xl animate-in fade-in zoom-in duration-300">
+                    <div class="text-center mb-8">
+                        <div class="w-20 h-20 bg-orange-100 text-orange-600 rounded-3xl flex items-center justify-center text-3xl mx-auto mb-6">
+                            <i class="fa-solid fa-location-dot"></i>
+                        </div>
+                        <h2 class="text-2xl font-black mb-2">Confirm Details</h2>
+                        <p class="text-slate-400 font-bold text-xs uppercase tracking-widest">We need your delivery info</p>
+                    </div>
+
+                    <form id="checkout-details-form" class="space-y-6">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-slate-500 mb-2 block">Full Name</label>
+                                <input type="text" id="cust-name" value="${user.name}" required class="w-full bg-slate-50 border-none rounded-2xl p-4 text-xs font-bold focus:ring-2 focus:ring-orange-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-slate-500 mb-2 block">Phone Number</label>
+                                <input type="tel" id="cust-phone" placeholder="03XXXXXXXXX" maxlength="11" oninput="this.value = this.value.replace(/[^0-9]/g, '')" required class="w-full bg-slate-50 border-none rounded-2xl p-4 text-xs font-bold focus:ring-2 focus:ring-orange-500 outline-none">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-[10px] font-black uppercase text-slate-500 mb-2 block">Delivery Address</label>
+                            <textarea id="cust-address" placeholder="House #, Street, Area..." required class="w-full bg-slate-50 border-none rounded-2xl p-4 text-xs font-bold focus:ring-2 focus:ring-orange-500 outline-none h-24 resize-none"></textarea>
+                        </div>
+                        
+                        <div id="location-status" class="bg-orange-50 p-4 rounded-2xl flex items-center gap-3 border border-orange-100">
+                            <i class="fa-solid fa-crosshairs text-orange-600 animate-pulse"></i>
+                            <p class="text-[10px] font-bold text-orange-800">Detecting your live location...</p>
+                        </div>
+
+                        <div class="flex gap-4">
+                            <button type="button" onclick="this.closest('.fixed').remove()" class="flex-1 bg-slate-100 text-slate-900 py-4 rounded-2xl font-black uppercase tracking-widest hover:bg-slate-200">Cancel</button>
+                            <button type="submit" class="flex-1 bg-orange-600 text-white py-4 rounded-2xl font-black uppercase tracking-widest hover:bg-orange-500 shadow-lg shadow-orange-900/20">Proceed to Pay</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+
+            // Capture Location
+            let userLocation = { lat: 31.5204, lng: 74.3587 }; // Default
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition((pos) => {
+                    userLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+                    document.getElementById('location-status').innerHTML = `
+                        <i class="fa-solid fa-check-circle text-green-600"></i>
+                        <p class="text-[10px] font-bold text-green-800">Live location captured successfully!</p>
+                    `;
+                    document.getElementById('location-status').classList.replace('bg-orange-50', 'bg-green-50');
+                    document.getElementById('location-status').classList.replace('border-orange-100', 'border-green-100');
+                }, (err) => {
+                    document.getElementById('location-status').innerHTML = `
+                        <i class="fa-solid fa-circle-exclamation text-red-600"></i>
+                        <p class="text-[10px] font-bold text-red-800">Location access denied. Using default.</p>
+                    `;
+                });
+            }
+
+            document.getElementById('checkout-details-form').onsubmit = async (e) => {
+                e.preventDefault();
+                const name = document.getElementById('cust-name').value;
+                const phone = document.getElementById('cust-phone').value;
+                const address = document.getElementById('cust-address').value;
+
+                showPaymentSummary(overlay, { name, phone, address, location: userLocation });
+            };
+        }
+
+        function showPaymentSummary(overlay, customerData) {
+            const subtotal = cart.reduce((acc, item) => acc + item.price, 0);
+            const serviceFee = 50;
+            const deliveryCharge = 150; // Per user request
+            const total = subtotal + serviceFee + deliveryCharge;
+
+            overlay.innerHTML = `
+                <div class="bg-white w-full max-w-md rounded-[3rem] p-10 shadow-2xl animate-in fade-in zoom-in duration-300">
+                    <div class="text-center mb-8">
+                        <div class="w-20 h-20 bg-orange-100 text-orange-600 rounded-3xl flex items-center justify-center text-3xl mx-auto mb-6">
+                            <i class="fa-solid fa-receipt"></i>
+                        </div>
+                        <h2 class="text-2xl font-black mb-2">Order Summary</h2>
+                        <p class="text-slate-400 font-bold text-xs uppercase tracking-widest">Final Total</p>
+                    </div>
+
+                    <div class="space-y-4 mb-8">
+                        <div class="flex justify-between text-sm font-bold">
+                            <span class="text-slate-500">Subtotal</span>
+                            <span>Rs. ${subtotal}</span>
+                        </div>
+                        <div class="flex justify-between text-sm font-bold">
+                            <span class="text-slate-500">Service Fee</span>
+                            <span>Rs. ${serviceFee}</span>
+                        </div>
+                        <div class="flex justify-between text-sm font-bold">
+                            <span class="text-slate-500">Delivery Charge</span>
+                            <span>Rs. ${deliveryCharge}</span>
+                        </div>
+                        <div class="pt-4 border-t-2 border-dashed border-slate-100 flex justify-between items-center">
+                            <span class="font-black text-xl">Total</span>
+                            <span class="font-black text-2xl text-orange-600">Rs. ${total}</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 p-6 rounded-3xl mb-8">
+                        <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Deliver To</p>
+                        <p class="text-xs font-black text-slate-900">${customerData.name}</p>
+                        <p class="text-[10px] font-bold text-slate-500">${customerData.address}</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mb-8">
+                        <button id="pay-cod" class="bg-slate-50 hover:bg-slate-100 p-4 rounded-2xl border-2 border-transparent hover:border-orange-500 transition-all group">
+                            <i class="fa-solid fa-money-bill-1-wave text-2xl mb-2 text-slate-400 group-hover:text-orange-600"></i>
+                            <p class="font-black text-[10px] uppercase tracking-tighter">Cash on Delivery</p>
+                        </button>
+                        <button id="pay-card" class="bg-slate-50 hover:bg-slate-100 p-4 rounded-2xl border-2 border-transparent hover:border-orange-500 transition-all group">
+                            <i class="fa-solid fa-credit-card text-2xl mb-2 text-slate-400 group-hover:text-orange-600"></i>
+                            <p class="font-black text-[10px] uppercase tracking-tighter">Credit Card</p>
+                        </button>
+                    </div>
+
+                    <div class="flex gap-4">
+                        <button onclick="this.closest('.fixed').remove()" class="flex-1 bg-slate-100 text-slate-900 py-4 rounded-2xl font-black uppercase tracking-widest hover:bg-slate-200">Cancel</button>
+                    </div>
+                </div>
+            `;
+
+            // Handle COD Payment
+            document.getElementById('pay-cod').onclick = async () => {
+                const btn = document.getElementById('pay-cod');
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-2xl"></i>';
+
+                try {
+                    const res = await fetch('/api/v1/orders', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({
+                            items: cart.map(i => ({ product: i.id || i._id, quantity: 1, price: i.price, name: i.name })),
+                            restaurant: cart[0].restaurant_id,
+                            customerName: customerData.name,
+                            customerPhone: customerData.phone,
+                            deliveryAddress: customerData.address,
+                            location: customerData.location,
+                            totalPrice: total,
+                            subtotal,
+                            serviceFee,
+                            deliveryCharge
+                        })
+                    });
+
+                    const data = await res.json();
+                    if (data.success) {
+                        playNotificationSound('success');
+                        overlay.innerHTML = `
+                            <div class="bg-white w-full max-w-md rounded-[3rem] p-10 text-center animate-in zoom-in duration-500">
+                                <div class="w-24 h-24 bg-green-100 text-green-500 rounded-full flex items-center justify-center text-4xl mx-auto mb-8">
+                                    <i class="fa-solid fa-check"></i>
+                                </div>
+                                <h2 class="text-3xl font-black mb-4">Order Placed!</h2>
+                                <p class="text-slate-500 font-bold mb-8">Your food is on its way. Track it in your dashboard.</p>
+                                <button onclick="window.location.reload()" class="w-full bg-slate-900 text-white py-6 rounded-3xl font-black uppercase tracking-widest hover:scale-105 transition-all">Back to Dashboard</button>
+                            </div>
+                        `;
+                        cart = [];
+                        updateCartTotal();
+                    }
+                } catch (err) {
+                    alert('Order failed');
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="fa-solid fa-money-bill-1-wave text-2xl mb-2"></i><p>Cash on Delivery</p>';
+                }
+            };
+        }
+
+        let trackingInterval;
+        function showTracking(orderId) {
+            const trackingOverlay = document.createElement('div');
+            trackingOverlay.id = 'tracking-modal';
+            trackingOverlay.className = 'fixed inset-0 bg-slate-900/90 backdrop-blur-md z-[110] flex items-center justify-center p-6';
+            trackingOverlay.innerHTML = `
+                <div class="bg-white w-full max-w-lg rounded-[3rem] overflow-hidden shadow-2xl animate-in slide-in-from-bottom duration-500">
+                    <div class="bg-slate-900 p-10 text-white">
+                        <div class="flex justify-between items-start mb-8">
+                            <div>
+                                <p class="text-orange-500 font-black text-[10px] uppercase tracking-[0.3em] mb-2">Live Tracking</p>
+                                <h2 class="text-3xl font-black">Order #${orderId.slice(-6)}</h2>
+                            </div>
+                            <button onclick="stopTracking(); this.closest('.fixed').remove()" class="w-12 h-12 bg-white/10 rounded-2xl flex items-center justify-center hover:bg-white/20 transition-all">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        
+                        <div class="flex items-center gap-6">
+                            <div class="w-16 h-16 bg-orange-600 rounded-3xl flex items-center justify-center text-2xl shadow-lg shadow-orange-600/20">
+                                <i class="fa-solid fa-motorcycle"></i>
+                            </div>
+                            <div>
+                                <p id="status-text" class="text-xl font-black mb-1">Checking status...</p>
+                                <p id="eta-text" class="text-slate-400 font-bold text-xs">Estimated delivery: 25-30 mins</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-10 space-y-8">
+                        <div class="relative pl-10 space-y-12">
+                            <div class="absolute left-[11px] top-2 bottom-2 w-0.5 bg-slate-100"></div>
+                            
+                            <div class="relative">
+                                <div id="step-1" class="absolute -left-10 w-6 h-6 bg-slate-200 rounded-full border-4 border-white shadow-md transition-all duration-500"></div>
+                                <p class="font-black text-sm mb-1">Order Confirmed</p>
+                                <p class="text-slate-400 text-xs font-bold">Your order has been received by the kitchen</p>
+                            </div>
+                            
+                            <div class="relative">
+                                <div id="step-2" class="absolute -left-10 w-6 h-6 bg-slate-200 rounded-full border-4 border-white shadow-md transition-all duration-500"></div>
+                                <p class="font-black text-sm mb-1">Preparing Food</p>
+                                <p class="text-slate-400 text-xs font-bold">Chef is working their magic</p>
+                            </div>
+                            
+                            <div class="relative">
+                                <div id="step-3" class="absolute -left-10 w-6 h-6 bg-slate-200 rounded-full border-4 border-white shadow-md transition-all duration-500"></div>
+                                <p class="font-black text-sm mb-1">On the Way</p>
+                                <p class="text-slate-400 text-xs font-bold">Rider is heading to your location</p>
+                            </div>
+                        </div>
+
+                        <div id="rider-info" class="hidden bg-slate-50 p-6 rounded-3xl flex items-center gap-4">
+                            <div class="w-12 h-12 bg-white rounded-2xl flex items-center justify-center shadow-sm">
+                                <i class="fa-solid fa-user-tag text-orange-600"></i>
+                            </div>
+                            <div class="flex-1">
+                                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Assigned Rider</p>
+                                <p id="rider-name" class="text-xs font-bold">Loading...</p>
+                            </div>
+                        </div>
+
+                        <div id="verify-code-container" class="hidden bg-orange-600 p-6 rounded-3xl text-white text-center">
+                            <p class="text-[10px] font-black uppercase tracking-widest mb-2 opacity-80">Share code with rider</p>
+                            <p id="verify-code" class="text-3xl font-black tracking-[0.3em]">------</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(trackingOverlay);
+
+            // Start real polling
+            updateTrackingStatus(orderId);
+            trackingInterval = setInterval(() => updateTrackingStatus(orderId), 5000);
+        }
+
+        function stopTracking() {
+            clearInterval(trackingInterval);
+        }
+
+        async function updateTrackingStatus(orderId) {
+            try {
+                const res = await fetch('/api/v1/orders', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const data = await res.json();
+                const order = data.data.find(o => (o._id || o.id) === orderId);
+                
+                if (!order) return;
+
+                const statusMap = {
+                    'pending': { text: 'Waiting for Kitchen...', steps: [1] },
+                    'preparing': { text: 'Kitchen is preparing...', steps: [1, 2] },
+                    'ready': { text: 'Food is ready for pickup!', steps: [1, 2] },
+                    'accepted': { text: 'Rider assigned & moving...', steps: [1, 2] },
+                    'at_restaurant': { text: 'Rider reached restaurant!', steps: [1, 2] },
+                    'picked_up': { text: 'Rider picked up your order!', steps: [1, 2, 3] },
+                    'on_way': { text: 'Rider is on the way!', steps: [1, 2, 3] },
+                    'delivered': { text: 'Delivered! Enjoy your meal.', steps: [1, 2, 3] }
+                };
+
+                const current = statusMap[order.status] || { text: 'Processing...', steps: [1] };
+                document.getElementById('status-text').innerText = current.text;
+                
+                // Update steps
+                [1, 2, 3].forEach(step => {
+                    const el = document.getElementById(`step-${step}`);
+                    if (current.steps.includes(step)) {
+                        el.classList.replace('bg-slate-200', 'bg-orange-600');
+                    } else {
+                        el.classList.replace('bg-orange-600', 'bg-slate-200');
+                    }
+                });
+
+                // Rider Info
+                if (order.rider || order.riderId) {
+                    document.getElementById('rider-info').classList.remove('hidden');
+                    document.getElementById('rider-name').innerText = `Rider #${(order.rider || order.riderId).substring(0,8)}`;
+                }
+
+                // Verification Code
+                const verifyContainer = document.getElementById('verify-code-container');
+                if (['picked_up', 'on_way'].includes(order.status) && order.verificationCode) {
+                    verifyContainer.classList.remove('hidden');
+                    document.getElementById('verify-code').innerText = order.verificationCode;
+                } else {
+                    verifyContainer.classList.add('hidden');
+                }
+
+                if (order.status === 'delivered') {
+                    stopTracking();
+                    // Show Success Overlay first
+                    const successOverlay = document.createElement('div');
+                    successOverlay.id = 'delivered-success-overlay';
+                    successOverlay.className = 'fixed inset-0 bg-orange-600 z-[150] flex flex-col items-center justify-center text-white p-10 text-center animate-in fade-in duration-500';
+                    successOverlay.innerHTML = `
+                        <div class="w-32 h-32 bg-white/20 rounded-full flex items-center justify-center text-6xl mb-8 animate-bounce">
+                            <i class="fa-solid fa-check"></i>
+                        </div>
+                        <h1 class="text-5xl font-black mb-4 uppercase tracking-tighter">Delivered!</h1>
+                        <p class="text-xl font-bold opacity-90 mb-12">Your food has been delivered successfully.<br>Enjoy your delicious meal!</p>
+                        <div class="flex gap-4">
+                            <button onclick="this.closest('#delivered-success-overlay').remove(); showReviewModal('${orderId}')" class="bg-white text-orange-600 px-10 py-5 rounded-[2rem] font-black uppercase tracking-widest hover:scale-105 transition-all shadow-2xl">
+                                Rate Experience
+                            </button>
+                        </div>
+                    `;
+                    document.body.appendChild(successOverlay);
+                    
+                    // Remove tracking modal if open
+                    const modal = document.getElementById('tracking-modal');
+                    if (modal) modal.remove();
+                }
+            } catch (err) {
+                console.error('Tracking failed:', err);
+            }
+        }
+
+         function showReviewModal(orderId) {
+             const modal = document.createElement('div');
+             modal.className = 'fixed inset-0 bg-slate-900/95 backdrop-blur-xl z-[120] flex items-center justify-center p-6';
+             modal.innerHTML = `
+                 <div class="bg-white w-full max-w-md rounded-[3rem] p-10 shadow-2xl animate-in zoom-in duration-500 text-center">
+                     <div class="w-24 h-24 bg-orange-100 text-orange-600 rounded-full flex items-center justify-center text-4xl mx-auto mb-8 animate-bounce">
+                         <i class="fa-solid fa-face-smile-beam"></i>
+                     </div>
+                     <h2 class="text-3xl font-black mb-2">Enjoy your meal!</h2>
+                     <p class="text-slate-400 font-bold text-xs uppercase tracking-widest mb-10">How was your experience?</p>
+                     
+                     <div class="space-y-8">
+                         <div>
+                             <p class="text-[10px] font-black uppercase text-slate-500 mb-4">Rate the Food</p>
+                             <div class="flex justify-center gap-4 text-3xl">
+                                 <i class="fa-solid fa-star text-slate-200 cursor-pointer hover:text-orange-500 transition-colors" onclick="setRating(this, 1)"></i>
+                                 <i class="fa-solid fa-star text-slate-200 cursor-pointer hover:text-orange-500 transition-colors" onclick="setRating(this, 2)"></i>
+                                 <i class="fa-solid fa-star text-slate-200 cursor-pointer hover:text-orange-500 transition-colors" onclick="setRating(this, 3)"></i>
+                                 <i class="fa-solid fa-star text-slate-200 cursor-pointer hover:text-orange-500 transition-colors" onclick="setRating(this, 4)"></i>
+                                 <i class="fa-solid fa-star text-slate-200 cursor-pointer hover:text-orange-500 transition-colors" onclick="setRating(this, 5)"></i>
+                             </div>
+                         </div>
+
+                         <textarea placeholder="Tell us more (optional)..." class="w-full bg-slate-50 border-none rounded-3xl p-6 text-xs font-bold focus:ring-2 focus:ring-orange-500 outline-none h-32 resize-none"></textarea>
+
+                         <button onclick="submitReview(this)" class="w-full bg-slate-900 text-white py-6 rounded-3xl font-black uppercase tracking-widest hover:bg-orange-600 transition-all">
+                             Submit Review
+                         </button>
+                     </div>
+                 </div>
+             `;
+             document.body.appendChild(modal);
+         }
+
+         let selectedRating = 0;
+         function setRating(el, val) {
+             selectedRating = val;
+             const stars = el.parentElement.querySelectorAll('i');
+             stars.forEach((s, i) => {
+                 if (i < val) s.classList.replace('text-slate-200', 'text-orange-500');
+                 else s.classList.replace('text-orange-500', 'text-slate-200');
+             });
+         }
+
+         async function submitReview(btn) {
+             if (selectedRating === 0) return alert('Please select a rating!');
+             btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Submitting...';
+             
+             // Simulate API call
+             setTimeout(() => {
+                 btn.innerHTML = 'Thank You!';
+                 btn.className = 'w-full bg-green-500 text-white py-6 rounded-3xl font-black uppercase tracking-widest';
+                 setTimeout(() => {
+                     btn.closest('.fixed').remove();
+                     document.querySelectorAll('.fixed').forEach(el => el.remove());
+                 }, 1000);
+             }, 1500);
+         }
+
+        // Profile Management
+        function showProfile() {
+            document.getElementById('profileModal').classList.replace('hidden', 'flex');
+            document.getElementById('profile-name').value = user.name || '';
+            document.getElementById('profile-email').value = user.email || '';
+            document.getElementById('profile-phone').value = user.phone || '';
+            document.getElementById('profile-city').value = user.city || '';
+            document.getElementById('profile-address').value = user.address || '';
+            
+            if (user.profileImage) {
+                document.getElementById('profile-pic-preview').src = user.profileImage;
+            }
+            
+            updateProfileCompletion();
+        }
+
+        function hideProfile() {
+            document.getElementById('profileModal').classList.replace('flex', 'hidden');
+        }
+
+        function updateProfileCompletion() {
+            let fields = 0;
+            const total = 5; // Aligned with backend: name, phone, address, city, profileImage
+            
+            if (user.name) fields++;
+            if (user.phone) fields++;
+            if (user.city) fields++;
+            if (user.address) fields++;
+            if (user.profileImage) fields++;
+
+            const percentage = Math.round((fields / total) * 100);
+            
+            // Update Modal UI
+            const bar = document.getElementById('profile-completion-bar');
+            const text = document.getElementById('profile-completion-text');
+            if (bar) bar.style.width = percentage + '%';
+            if (text) text.innerText = percentage + '% Complete';
+
+            // Update Dashboard UI
+            const dashBar = document.getElementById('dashboard-completion-bar');
+            const dashText = document.getElementById('dashboard-completion-text');
+            if (dashBar) dashBar.style.width = percentage + '%';
+            if (dashText) dashText.innerText = percentage + '%';
+        }
+
+        function showToast(title, desc, type) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-title').innerText = title;
+            document.getElementById('toast-desc').innerText = desc;
+            
+            // Set icon based on type
+            const iconContainer = document.getElementById('toast-icon');
+            const icon = iconContainer.querySelector('i');
+            if (type === 'success') {
+                iconContainer.className = 'w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center text-green-600';
+                icon.className = 'fa-solid fa-circle-check';
+            } else if (type === 'error') {
+                iconContainer.className = 'w-10 h-10 bg-red-100 rounded-xl flex items-center justify-center text-red-600';
+                icon.className = 'fa-solid fa-circle-xmark';
+            } else {
+                iconContainer.className = 'w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center text-orange-600';
+                icon.className = 'fa-solid fa-bell';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 5000);
+        }
+
+        async function uploadProfileImage(input, type) {
+            const files = input.files;
+            if (!files.length) return;
+
+            const formData = new FormData();
+            formData.append('file', files[0]);
+            formData.append('type', type);
+
+            try {
+                const res = await fetch('/api/v1/auth/upload-profile', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+                const data = await res.json();
+                if (data.success) {
+                    const imageUrl = data.data;
+                    
+                    // Persist to backend
+                    const updateRes = await fetch('/api/v1/auth/update-profile', {
+                        method: 'PUT',
+                        headers: { 
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({ profileImage: imageUrl })
+                    });
+                    const updateData = await updateRes.json();
+                    
+                    if (updateData.success) {
+                        user = updateData.data;
+                        document.getElementById('profile-pic-preview').src = imageUrl;
+                        localStorage.setItem('user', JSON.stringify(user));
+                        updateUI();
+                        showToast('Success', 'Profile picture updated!', 'success');
+                    } else {
+                        showToast('Error', updateData.error || 'Failed to update profile', 'error');
+                    }
+                } else {
+                    showToast('Error', data.error || 'Upload failed', 'error');
+                }
+            } catch (err) {
+                showToast('Error', 'An error occurred during upload', 'error');
+            }
+        }
+
+        document.getElementById('profileForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const name = formData.get('name');
+            const phone = formData.get('phone');
+
+            // Name validation: only characters and spaces
+            const nameRegex = /^[A-Za-z\s]+$/;
+            if (!nameRegex.test(name)) {
+                return showToast('Error', 'Name must contain only characters and spaces', 'error');
+            }
+
+            // Phone validation: only digits
+            const phoneRegex = /^[0-9]+$/;
+            if (!phoneRegex.test(phone)) {
+                return showToast('Error', 'Phone number must contain only digits', 'error');
+            }
+
+            const updateData = {
+                name: name,
+                phone: phone,
+                city: formData.get('city'),
+                address: formData.get('address')
+            };
+
+            const btn = e.target.querySelector('button[type="submit"]');
+            const originalText = btn.innerText;
+            btn.innerText = 'Saving...';
+            btn.disabled = true;
+
+            try {
+                const res = await fetch(`/api/v1/auth/update-profile`, {
+                    method: 'PUT',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(updateData)
+                });
+                const data = await res.json();
+                if (data.success) {
+                    user = data.data;
+                    localStorage.setItem('user', JSON.stringify(user));
+                    updateUI();
+                    showToast('Success', 'Profile updated successfully!', 'success');
+                    hideProfile();
+                } else {
+                    showToast('Error', data.error || 'Update failed', 'error');
+                }
+            } catch (err) {
+                showToast('Error', 'Update failed', 'error');
+            } finally {
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        };
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+
+        loadProducts();
+
+        // Live Search with Debounce
+        let searchTimeout;
+        const handleSearch = (e) => {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(async () => {
+                const query = e.target.value.toLowerCase();
+                loadProducts('All', query);
+            }, 300);
+        };
+
+        document.getElementById('product-search').addEventListener('input', handleSearch);
+        document.getElementById('nav-product-search').addEventListener('input', handleSearch);
+    </script>
+</body>
+</html>

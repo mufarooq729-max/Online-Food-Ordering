@@ -1,0 +1,26 @@
+# FoodieGo Server Execution Instructions
+
+To run the server on any Windows machine (new or existing), follow these simple steps:
+
+1. Ensure Node.js is installed on your system.
+2. Double-click the file named:
+   run_server.bat
+
+OR
+
+Run the following command in your terminal from the project root:
+.\run_server.bat
+
+### What this script does:
+- Checks if Node.js is available.
+- Automatically installs missing dependencies for both the root and the server.
+- Seeds initial data (sample restaurant and products) if the database is empty.
+- Automatically updates product images to high-quality versions.
+- Checks if MongoDB is running; if not, it seamlessly falls back to the built-in File-DB system.
+- Cleans up ports 5000 and 5001 to prevent "Port already in use" errors.
+- Launches the backend server.
+
+### Accessing the Platform:
+- Restaurant Dashboard: http://localhost:5001/restaurant/dashboard.html
+- Customer Frontend:    http://localhost:5001/index.html
+- Rider Dashboard:      http://localhost:5001/riders/index.html

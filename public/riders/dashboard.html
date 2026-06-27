@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rider Force | FoodieGo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&family=Fredoka+One&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 13px; }
+        .bubble-font { font-family: 'Fredoka One', cursive; }
+        .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.4); }
+        .bg-rider { background: #f8fafc; background-image: radial-gradient(#e2e8f0 1px, transparent 1px); background-size: 40px 40px; }
+        .map-container { background: #cbd5e1; position: relative; overflow: hidden; }
+        .pulse-orange { animation: pulse 2s infinite; }
+        .pulse-blue { animation: pulse-blue 2s infinite; }      
+        @keyframes pulse-blue { 0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.4); } 70% { box-shadow: 0 0 0 20px rgba(37, 99, 235, 0); } 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); } }
+        @keyframes skeleton-shimmer {
+            0% { background-position: -200% 0; }
+            100% { background-position: 200% 0; }
+        }
+        .skeleton { 
+            background: linear-gradient(90deg, rgba(226, 232, 240, 0.5) 25%, rgba(226, 232, 240, 0.8) 50%, rgba(226, 232, 240, 0.5) 75%);
+            background-size: 200% 100%;
+            animation: skeleton-shimmer 2s infinite linear;
+        }
+        .skeleton-title { height: 1.5rem; border-radius: 0.5rem; margin-bottom: 0.75rem; }
+        .skeleton-text { height: 0.75rem; border-radius: 0.25rem; margin-bottom: 0.5rem; }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { 
+            background: transparent; 
+            border-radius: 10px; 
+            transition: background 0.3s;
+        }
+        .custom-scrollbar:hover::-webkit-scrollbar-thumb { 
+            background: rgba(249, 115, 22, 0.3); 
+        }
+
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.4); } 70% { box-shadow: 0 0 0 20px rgba(249, 115, 22, 0); } 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); } }
+        input, select, textarea { padding: 0.8rem 1.2rem !important; font-size: 13px !important; }
+        .btn-tiny { padding: 0.6rem 1rem !important; font-size: 11px !important; }
+        i { font-size: 16px !important; }
+    </style>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+<body class="bg-rider min-h-screen text-slate-900">
+
+    <nav class="glass sticky top-4 max-w-3xl mx-auto z-50 rounded-2xl px-5 py-2 flex justify-between items-center border-white/10">
+        <div class="flex items-center gap-4">
+            <a href="../index.html" class="flex items-center gap-2 hover:opacity-80 transition-opacity">
+                <div class="bg-slate-900 w-7 h-7 rounded-lg flex items-center justify-center text-white">
+                    <i class="fa-solid fa-motorcycle text-[10px]"></i>
+                </div>
+                <div>
+                    <span class="bubble-font text-sm tracking-tight text-slate-900">Rider<span class="text-orange-600">Force</span></span>
+                    <p class="text-[8px] font-black uppercase tracking-widest text-slate-400">Lahore Division</p>
+                </div>
+            </a>
+        </div>
+        
+        <div class="flex items-center gap-6">
+            <button onclick="toggleAIAssistant()" class="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center hover:bg-orange-600 hover:text-white transition-all shadow-lg shadow-orange-100 group relative" title="AI Assistant">
+                <i class="fa-solid fa-robot text-lg group-hover:animate-bounce"></i>
+                <span class="absolute -top-1 -right-1 w-3 h-3 bg-green-500 border-2 border-white rounded-full"></span>
+            </button>
+
+            <div class="hidden md:flex flex-col items-end">
+                <p id="rider-name-nav" class="font-black text-[10px] uppercase tracking-widest">Rider Name</p>
+                <div class="flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                    <span class="text-[8px] font-bold text-green-600 uppercase tracking-tighter">Active Now</span>
+                </div>
+            </div>
+            <div class="relative group">
+                <button class="flex items-center gap-3 focus:outline-none">
+                    <div id="nav-profile-img-container" class="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center text-white hover:bg-slate-800 transition-all border border-white/10 overflow-hidden">
+                        <img id="nav-profile-img" src="" class="w-full h-full object-cover hidden">
+                        <i id="nav-profile-icon" class="fa-solid fa-user-ninja text-xs"></i>
+                    </div>
+                </button>
+                <div class="absolute right-0 mt-2 w-56 bg-white border border-slate-100 rounded-2xl py-3 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-[100] transform origin-top-right group-hover:translate-y-0 translate-y-2">
+                    <div class="px-6 py-2 border-b border-slate-50 mb-2">
+                        <p id="user-name-dropdown" class="text-[10px] font-black text-slate-900 uppercase tracking-widest">Rider Name</p>
+                        <p class="text-[8px] font-bold text-slate-400 uppercase tracking-tighter">Field Agent</p>
+                    </div>
+                    <a href="dashboard.html" class="flex items-center gap-3 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-orange-600 bg-orange-50 transition-all">
+                        <i class="fa-solid fa-gauge-high w-4"></i> Go to Dashboard
+                    </a>
+                    <a href="#" onclick="showProfile()" class="flex items-center gap-3 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition-all">
+                        <i class="fa-solid fa-user-circle w-4"></i> My Profile
+                    </a>
+                    <a href="../customer/index.html" class="flex items-center gap-3 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition-all">
+                        <i class="fa-solid fa-shop w-4"></i> Switch to Market
+                    </a>
+                    <a href="../restaurant/dashboard.html" class="flex items-center gap-3 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-slate-600 hover:text-orange-600 hover:bg-orange-50 transition-all">
+                        <i class="fa-solid fa-utensils w-4"></i> Switch to Kitchen
+                    </a>
+                    <button type="button" onclick="logout()" class="w-full flex items-center gap-3 px-6 py-3 text-[10px] font-black uppercase tracking-widest text-red-500 hover:bg-red-50 transition-all mt-1 border-t border-slate-50">
+                        <i class="fa-solid fa-power-off w-4"></i> Logout System
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-6 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div class="lg:col-span-12 grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
+            <div class="glass p-8 rounded-[3rem] shadow-xl border-white/50 group hover:bg-orange-600 transition-all duration-500 cursor-pointer">
+                <p class="text-[10px] font-black text-slate-400 group-hover:text-white/60 uppercase tracking-widest mb-2">Today's Pay</p>
+                <div class="flex items-end gap-2 group-hover:text-white">
+                    <span id="today-earnings" class="text-4xl font-black">Rs. 0</span>
+                    <span class="text-green-500 group-hover:text-white font-bold text-xs mb-1.5">+12%</span>
+                </div>
+            </div>
+            <div class="glass p-8 rounded-[3rem] shadow-xl border-white/50 group hover:bg-slate-900 transition-all duration-500 cursor-pointer">
+                <p class="text-[10px] font-black text-slate-400 group-hover:text-white/60 uppercase tracking-widest mb-2">Deliveries</p>
+                <div class="flex items-end gap-2 group-hover:text-white">
+                    <span id="today-deliveries" class="text-4xl font-black">0</span>
+                    <span class="text-slate-300 group-hover:text-white/60 font-bold text-xs mb-1.5">Today</span>
+                </div>
+            </div>
+            <div class="glass p-8 rounded-[3rem] shadow-xl border-white/50 group hover:bg-orange-600 transition-all duration-500 cursor-pointer">
+                <p class="text-[10px] font-black text-slate-400 group-hover:text-white/60 uppercase tracking-widest mb-2">Fuel Bonus</p>
+                <div class="flex items-end gap-2 group-hover:text-white">
+                    <span class="text-4xl font-black">Rs. 300</span>
+                    <span class="text-orange-500 group-hover:text-white font-bold text-xs mb-1.5">Earned</span>
+                </div>
+            </div>
+            <div class="glass p-8 rounded-[3rem] shadow-xl border-white/50 group hover:bg-slate-900 transition-all duration-500 cursor-pointer">
+                <p class="text-[10px] font-black text-slate-400 group-hover:text-white/60 uppercase tracking-widest mb-2">Performance</p>
+                <div class="flex items-center gap-2 group-hover:text-white">
+                    <span class="text-4xl font-black">4.9</span>
+                    <div class="flex text-orange-400 group-hover:text-orange-400 text-xs">
+                        <i class="fa-solid fa-star"></i>
+                        <i class="fa-solid fa-star"></i>
+                        <i class="fa-solid fa-star"></i>
+                        <i class="fa-solid fa-star"></i>
+                        <i class="fa-solid fa-star"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="glass p-8 rounded-[3rem] shadow-xl border-white/50 group hover:bg-orange-600 transition-all duration-500 cursor-pointer">
+                <div class="flex justify-between items-start mb-2">
+                    <p class="text-[10px] font-black text-slate-400 group-hover:text-white/60 uppercase tracking-widest">Profile Status</p>
+                    <span id="dashboard-completion-text" class="text-orange-600 group-hover:text-white text-[10px] font-black bg-orange-100 group-hover:bg-white/10 px-2 py-0.5 rounded-lg">0%</span>
+                </div>
+                <div class="mb-2">
+                    <div class="w-full bg-slate-200 group-hover:bg-white/20 h-2 rounded-full overflow-hidden">
+                        <div id="dashboard-completion-bar" class="bg-orange-600 group-hover:bg-white h-full transition-all duration-1000" style="width: 0%"></div>
+                    </div>
+                </div>
+                <p class="text-[8px] font-bold text-slate-400 group-hover:text-white/60 uppercase tracking-tighter">Complete to unlock perks</p>
+            </div>
+        </div>
+
+        <div class="lg:col-span-8 space-y-8">
+            <div class="glass rounded-[4rem] p-4 shadow-2xl border-white/60">
+                <div id="rider-map" class="w-full h-[500px] rounded-[3.5rem] bg-slate-200 relative z-0"></div>
+            </div>
+
+            <div class="glass p-10 rounded-[4rem] shadow-2xl border-white/60">
+                <div class="flex justify-between items-center mb-10">
+                    <h2 class="text-3xl font-black">Current Task</h2>
+                    <span class="bg-orange-100 text-orange-600 px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-widest">In Progress</span>
+                </div>
+                
+                <div id="active-task">
+                    <div class="flex flex-col md:flex-row gap-10 items-center">
+                        <div class="w-32 h-32 bg-orange-600 rounded-[2.5rem] flex items-center justify-center text-5xl text-white shadow-2xl shadow-orange-100 animate-pulse">
+                            🏍️
+                        </div>
+                        <div class="flex-1 text-center md:text-left">
+                            <h3 class="text-2xl font-black mb-2">Wait for Orders</h3>
+                            <p class="text-slate-500 font-medium leading-relaxed max-w-md">Stay in the orange zone for higher chances of getting orders. New requests will appear on the right.</p>
+                            <div class="mt-6 flex items-center gap-3 justify-center md:justify-start">
+                                <span class="w-2 h-2 bg-green-500 rounded-full"></span>
+                                <span class="text-[10px] font-black uppercase tracking-widest text-slate-400">Scanning for nearby orders...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="history-section" class="mb-12 hidden">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 px-4 gap-4">
+                    <h3 class="text-xl font-black flex items-center gap-3">
+                        <i class="fa-solid fa-clock-rotate-left text-slate-400"></i>
+                        Recent Deliveries
+                    </h3>
+                    <div class="flex items-center gap-3">
+                        <input type="text" id="history-search" placeholder="Search orders..." oninput="filterHistory()" class="bg-white/50 border border-slate-200 px-4 py-2 rounded-xl text-xs outline-none focus:border-orange-500">
+                        <select id="history-status" onchange="filterHistory()" class="bg-white/50 border border-slate-200 px-4 py-2 rounded-xl text-xs outline-none focus:border-orange-500">
+                            <option value="all">All</option>
+                            <option value="delivered">Delivered</option>
+                            <option value="cancelled">Cancelled</option>
+                        </select>
+                        <button onclick="toggleHistory()" id="history-toggle-btn" class="text-[10px] font-black uppercase text-slate-400 hover:text-orange-600">Show All</button>
+                    </div>
+                </div>
+                <div id="history-container" class="grid grid-cols-1 gap-6 opacity-60"></div>
+            </div>
+        </div>
+
+        <div class="lg:col-span-4 space-y-8">
+            <div class="glass p-10 rounded-[4rem] shadow-2xl border-white/60 h-full">
+                <h3 class="text-xl font-black mb-8 flex items-center gap-3">
+                    <span class="w-2 h-2 bg-orange-600 rounded-full animate-ping"></span>
+                    Incoming Requests
+                </h3>
+                
+                <div id="available-orders-grid" class="space-y-6"></div>
+
+                <div class="mt-12 p-8 bg-slate-900 rounded-[3rem] text-white">
+                    <h4 class="font-black mb-4">Safety First!</h4>
+                    <p class="text-[10px] text-slate-400 leading-relaxed font-bold">Always wear your helmet and follow traffic rules. Your safety is our priority.</p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="mt-20 mb-12 text-center">
+        <p class="text-[10px] font-black text-slate-400 uppercase tracking-[0.5em]">Sponsored by Grezorea Corporation</p>
+    </footer>
+
+    <!-- Rider Profile Modal -->
+    <div id="profileModal" class="fixed inset-0 bg-slate-900/95 backdrop-blur-xl z-[110] hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white text-slate-900 w-full max-w-4xl p-10 rounded-[3rem] relative border border-slate-200 shadow-2xl my-10">
+            <button onclick="hideProfile()" class="absolute top-8 right-8 text-slate-400 hover:text-slate-900 transition-colors"><i class="fa-solid fa-times text-2xl"></i></button>
+            <div class="flex flex-col md:flex-row gap-10">
+                <div class="w-full md:w-1/3 space-y-8">
+                    <div class="relative group">
+                        <div class="w-full aspect-square bg-slate-50 rounded-[2.5rem] overflow-hidden border-2 border-slate-100 group-hover:border-orange-500 transition-all">
+                            <img id="profile-pic-preview" src="https://via.placeholder.com/300" class="w-full h-full object-cover">
+                            <label class="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 group-hover:opacity-100 transition-all cursor-pointer">
+                                <i class="fa-solid fa-camera text-3xl text-white"></i>
+                                <input type="file" id="rider-photo-input" class="hidden" onchange="uploadProfileImage(this, 'photo')">
+                            </label>
+                        </div>
+                        <button type="button" onclick="document.getElementById('rider-photo-input').click()" class="w-full mt-4 bg-slate-50 border border-slate-100 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest hover:bg-orange-50 hover:text-orange-600 hover:border-orange-200 transition-all">
+                            <i class="fa-solid fa-cloud-arrow-up mr-2"></i> Change Photo
+                        </button>
+                    </div>
+                    <div class="bg-slate-50 p-6 rounded-[2rem] border border-slate-100">
+                        <p class="text-[10px] font-black uppercase text-slate-400 tracking-widest mb-4">Profile Completion</p>
+                        <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden mb-2">
+                            <div id="profile-completion-bar" class="bg-orange-600 h-full rounded-full transition-all duration-1000" style="width: 0%"></div>
+                        </div>
+                        <p id="profile-completion-text" class="text-[10px] font-black text-orange-600">0% Complete</p>
+                    </div>
+                </div>
+
+                <div class="w-full md:w-2/3">
+                    <h2 class="text-3xl font-black mb-2">Rider <span class="text-orange-600">Profile</span></h2>
+                    <p class="text-slate-400 text-sm mb-10">Complete your profile to unlock more deliveries.</p>
+                    <form id="profileForm" class="space-y-8">
+                        <div class="space-y-6">
+                            <h4 class="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b border-slate-100 pb-2">Basic Information</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Full Name</label>
+                                    <input type="text" id="profile-name" placeholder="Enter your name" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Phone Number</label>
+                                    <input type="text" id="profile-phone" placeholder="03XXXXXXXXX" maxlength="11" oninput="this.value = this.value.replace(/[^0-9]/g, '')" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">City</label>
+                                    <input type="text" id="profile-city" placeholder="Lahore" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Address</label>
+                                    <input type="text" id="profile-address" placeholder="123 Street, Area" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-6">
+                            <h4 class="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b border-slate-100 pb-2">Vehicle Information</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Vehicle Type</label>
+                                    <select name="vehicleType" id="rider-vehicle-type" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                                        <option value="bike">Bike / Motorcycle</option>
+                                        <option value="scooter">Scooter</option>
+                                        <option value="cycle">Bicycle</option>
+                                        <option value="car">Car (Premium)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Plate Number</label>
+                                    <input type="text" name="plateNumber" id="rider-plate" placeholder="LEA-1234" oninput="this.value = this.value.toUpperCase().replace(/[^A-Z0-9-]/g, '')" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Vehicle Model</label>
+                                    <input type="text" name="vehicleModel" id="rider-model" placeholder="Honda CD 70 2023" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-black uppercase text-slate-400 mb-3 block">Vehicle Documents</label>
+                                <label class="w-full bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl p-6 flex flex-col items-center justify-center cursor-pointer hover:border-orange-500 hover:bg-orange-50 transition-all group">
+                                    <i class="fa-solid fa-cloud-arrow-up text-2xl text-slate-300 group-hover:text-orange-500 mb-2"></i>
+                                    <span class="text-[10px] font-black text-slate-400 group-hover:text-orange-600 uppercase">Upload Documents</span>
+                                    <input type="file" class="hidden" multiple onchange="uploadProfileImage(this, 'document')">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="space-y-6">
+                            <h4 class="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b border-slate-100 pb-2">Personal Verification</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">CNIC Number</label>
+                                    <input type="text" name="cnic" id="rider-cnic" placeholder="35201-XXXXXXX-X" maxlength="15" oninput="formatCNIC(this)" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Date of Birth</label>
+                                    <input type="date" name="dob" id="rider-dob" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-6">
+                                <label class="w-full aspect-video bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:border-orange-500 hover:bg-orange-50 transition-all group">
+                                    <i class="fa-solid fa-id-card text-2xl text-slate-300 group-hover:text-orange-500 mb-2"></i>
+                                    <span class="text-[8px] font-black text-slate-400 group-hover:text-orange-600 uppercase">CNIC Front</span>
+                                    <input type="file" class="hidden" onchange="uploadProfileImage(this, 'cnicFront')">
+                                </label>
+                                <label class="w-full aspect-video bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl flex flex-col items-center justify-center cursor-pointer hover:border-orange-500 hover:bg-orange-50 transition-all group">
+                                    <i class="fa-solid fa-id-card-clip text-2xl text-slate-300 group-hover:text-orange-500 mb-2"></i>
+                                    <span class="text-[8px] font-black text-slate-400 group-hover:text-orange-600 uppercase">CNIC Back</span>
+                                    <input type="file" class="hidden" onchange="uploadProfileImage(this, 'cnicBack')">
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="space-y-6">
+                            <h4 class="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b border-slate-100 pb-2">Bank Details</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">Bank Name</label>
+                                    <input type="text" id="rider-bank-name" placeholder="e.g. HBL, Alfalah" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                                </div>
+                                <div>
+                                    <label class="text-[10px] font-black uppercase text-slate-400 mb-2 block">IBAN Number</label>
+                                    <input type="text" id="rider-bank-iban" placeholder="PK00XXXX0000000000000000" maxlength="24" oninput="formatIBAN(this)" class="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 text-sm focus:border-orange-500 outline-none font-bold">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="documents-preview-section" class="space-y-4 hidden">
+                            <h4 class="text-[10px] font-black uppercase text-slate-400 tracking-widest border-b border-slate-100 pb-2">Uploaded Documents</h4>
+                            <div id="documents-grid" class="grid grid-cols-2 md:grid-cols-4 gap-4"></div>
+                        </div>
+
+                        <button type="submit" class="w-full bg-slate-900 text-white py-6 rounded-3xl font-black uppercase tracking-widest hover:bg-orange-600 transition-all shadow-xl">
+                            Save Profile
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AI Assistant Sidebar -->
+    <div id="ai-sidebar" class="fixed right-0 top-0 h-full w-full max-w-[400px] bg-white shadow-2xl z-[200] transform translate-x-full transition-transform duration-500 flex flex-col border-l border-slate-100">
+        <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-orange-600 text-white">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center">
+                    <i class="fa-solid fa-robot"></i>
+                </div>
+                <div>
+                    <h3 class="font-black text-sm uppercase tracking-widest">Rider AI</h3>
+                    <p class="text-[8px] font-bold text-white/80 uppercase tracking-tighter">Delivery Assistant</p>
+                </div>
+            </div>
+            <button onclick="toggleAIAssistant()" class="text-white/50 hover:text-white transition-colors">
+                <i class="fa-solid fa-xmark text-xl"></i>
+            </button>
+        </div>
+        <div id="ai-messages" class="flex-1 overflow-y-auto p-6 space-y-4 bg-slate-50 custom-scrollbar">
+            <div class="flex gap-3">
+                <div class="w-8 h-8 rounded-lg bg-orange-600 flex items-center justify-center text-white shrink-0">
+                    <i class="fa-solid fa-robot text-[10px]"></i>
+                </div>
+                <div class="bg-white p-4 rounded-2xl rounded-tl-none border border-slate-100 shadow-sm max-w-[85%]">
+                    <p class="text-xs font-bold text-slate-600 leading-relaxed">Hello Partner! Need help? 🏍️</p>
+                </div>
+            </div>
+        </div>
+        <div class="p-6 bg-white border-t border-slate-100">
+            <form id="ai-form" class="relative group" onsubmit="sendAIMessage(event)">
+                <input type="text" id="ai-input" placeholder="Ask your assistant..." class="w-full bg-slate-50 border border-slate-100 rounded-2xl py-4 pl-6 pr-14 text-xs font-bold text-slate-900 focus:border-orange-600 outline-none transition-all">
+                <button type="submit" class="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 bg-orange-600 text-white rounded-xl flex items-center justify-center hover:scale-105 transition-all">
+                    <i class="fa-solid fa-paper-plane text-[10px]"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-10 right-10 z-[300] transform translate-y-20 opacity-0 transition-all duration-500">
+        <div class="glass border-l-4 border-orange-600 p-6 rounded-2xl flex items-center gap-4 min-w-[300px]">
+            <div id="toast-icon" class="w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center text-orange-600">
+                <i class="fa-solid fa-bell"></i>
+            </div>
+            <div>
+                <p id="toast-title" class="font-black text-sm">Notification</p>
+                <p id="toast-desc" class="text-xs text-slate-500 font-bold uppercase tracking-widest">Action performed</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let user = JSON.parse(localStorage.getItem('user'));
+        const token = localStorage.getItem('token');
+        if(!token || user.role !== 'rider') window.location.href = 'login.html';
+
+        function formatIBAN(input) {
+            let value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+            input.value = value;
+        }
+
+        function formatCNIC(input) {
+            let value = input.value.replace(/[^0-9]/g, '');
+            let formatted = '';
+            if (value.length > 0) {
+                formatted += value.substring(0, 5);
+                if (value.length > 5) {
+                    formatted += '-' + value.substring(5, 12);
+                    if (value.length > 12) {
+                        formatted += '-' + value.substring(12, 13);
+                    }
+                }
+            }
+            input.value = formatted;
+        }
+
+        const socket = io();
+        if (user) {
+            socket.emit('join', user._id || user.id);
+            socket.emit('joinRiders');
+            socket.on('orderUpdated', (updatedOrder) => {
+                loadAvailableOrders();
+                if (['delivered', 'cancelled'].includes(updatedOrder.status)) loadHistory();
+            });
+            socket.on('newOrder', () => {
+                playNotificationSound('new-request');
+                loadAvailableOrders();
+            });
+        }
+
+        function updateNavProfile() {
+            if (!user) return;
+            document.getElementById('rider-name-nav').innerText = user.name;
+            document.getElementById('user-name-dropdown').innerText = user.name;
+            const navImg = document.getElementById('nav-profile-img');
+            const navIcon = document.getElementById('nav-profile-icon');
+            const profilePic = user.riderDetails?.idCard?.picture || user.profileImage;
+            if (profilePic) {
+                navImg.src = profilePic;
+                navImg.classList.remove('hidden');
+                navIcon.classList.add('hidden');
+            } else {
+                navImg.src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.name)}`;
+                navImg.classList.remove('hidden');
+                navIcon.classList.add('hidden');
+            }
+        }
+
+        let map, markers = {}, activeOrderId = null, activeOrderData = null;
+        let customerMarker = null, restaurantMarker = null, routeLine = null;
+
+        function initMap() {
+            if (!user) return;
+            const lat = user.location?.lat || 31.5204, lng = user.location?.lng || 74.3587;
+            if (map) map.remove();
+            map = L.map('rider-map').setView([lat, lng], 14);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+            markers.rider = L.marker([lat, lng], {
+                icon: L.divIcon({
+                    className: 'custom-div-icon',
+                    html: `<div class='w-10 h-10 bg-orange-600 rounded-full flex items-center justify-center text-white shadow-2xl pulse-orange border-4 border-white'><i class='fa-solid fa-motorcycle'></i></div>`,
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 20]
+                })
+            }).addTo(map);
+
+            if (navigator.geolocation) {
+                navigator.geolocation.watchPosition((pos) => {
+                    const { latitude, longitude } = pos.coords;
+                    if (markers.rider) markers.rider.setLatLng([latitude, longitude]);
+                    if (activeOrderId) {
+                        sendLocationUpdate(activeOrderId, latitude, longitude);
+                        updateNavigation(latitude, longitude);
+                    }
+                });
+            }
+        }
+
+        async function sendLocationUpdate(orderId, lat, lng) {
+            try {
+                await fetch(`/api/v1/orders/${orderId}/location`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ lat, lng })
+                });
+            } catch (err) {}
+        }
+
+        function updateNavigation(riderLat, riderLng) {
+            if (!activeOrderData || !map) return;
+            const resLoc = activeOrderData.restaurantLocation || { lat: 31.5497, lng: 74.3436 };
+            const custLoc = activeOrderData.customerDetails?.location || activeOrderData.location;
+
+            if (!restaurantMarker) {
+                restaurantMarker = L.marker([resLoc.lat, resLoc.lng], {
+                    icon: L.divIcon({
+                        className: 'custom-div-icon',
+                        html: `<div class='w-8 h-8 bg-slate-900 rounded-full flex items-center justify-center text-white shadow-xl border-2 border-white'><i class='fa-solid fa-shop'></i></div>`,
+                        iconSize: [32, 32], iconAnchor: [16, 16]
+                    })
+                }).addTo(map);
+            }
+            if (custLoc && !customerMarker) {
+                customerMarker = L.marker([custLoc.lat, custLoc.lng], {
+                    icon: L.divIcon({
+                        className: 'custom-div-icon',
+                        html: `<div class='w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center text-white shadow-2xl border-4 border-white pulse-blue'><i class='fa-solid fa-house-user'></i></div>`,
+                        iconSize: [40, 40], iconAnchor: [20, 20]
+                    })
+                }).addTo(map);
+            }
+        }
+
+        async function loadAvailableOrders() {
+            try {
+                const res = await fetch('/api/v1/orders', { headers: { 'Authorization': `Bearer ${token}` } });
+                const data = await res.json();
+                if (data.success) {
+                    const grid = document.getElementById('available-orders-grid');
+                    const activeTaskContainer = document.getElementById('active-task');
+                    const myActiveOrder = data.data.find(o => (o.rider === (user._id || user.id) || o.riderId === (user._id || user.id)) && ['accepted', 'at_restaurant', 'preparing', 'ready', 'on_way', 'picked_up'].includes(o.status));
+                    
+                    activeOrderId = myActiveOrder?._id || myActiveOrder?.id;
+                    activeOrderData = myActiveOrder;
+
+                    if (myActiveOrder) {
+                        activeTaskContainer.innerHTML = `
+                            <div class="flex flex-col md:flex-row gap-8 items-center">
+                                <div class="w-24 h-24 bg-orange-600 rounded-[2rem] flex items-center justify-center text-4xl text-white shadow-2xl pulse-orange">
+                                    ${myActiveOrder.status === 'on_way' ? '🏍️' : '🍔'}
+                                </div>
+                                <div class="flex-1 text-center md:text-left">
+                                    <div class="flex items-center gap-3 justify-center md:justify-start mb-2">
+                                        <h3 class="text-xl font-black">${myActiveOrder.restaurantName || 'Order in Progress'}</h3>
+                                        <span class="bg-orange-100 text-orange-600 px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest">${myActiveOrder.status.replace('_', ' ')}</span>
+                                    </div>
+                                    <p class="text-slate-500 text-xs font-bold mb-4">Customer: ${myActiveOrder.customerDetails?.name || 'Customer'}</p>
+                                    <div class="flex flex-wrap gap-3 justify-center md:justify-start">
+                                        ${['accepted', 'preparing', 'ready'].includes(myActiveOrder.status) && myActiveOrder.status !== 'at_restaurant' ? `
+                                            <button onclick="updateStatus('${activeOrderId}', 'at_restaurant')" class="bg-slate-900 text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-orange-600 transition-all">
+                                                <i class="fa-solid fa-location-dot mr-2"></i> At Restaurant
+                                            </button>
+                                        ` : ''}
+                                        ${myActiveOrder.status === 'at_restaurant' ? `
+                                            <div class="flex flex-col gap-2">
+                                                <p class="text-[10px] font-black text-orange-600 uppercase">Waiting for restaurant to confirm pickup...</p>
+                                                <button onclick="updateStatus('${activeOrderId}', 'picked_up')" class="bg-slate-900 text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-orange-600 transition-all">
+                                                    <i class="fa-solid fa-box-open mr-2"></i> Pick Order
+                                                </button>
+                                            </div>
+                                        ` : ''}
+                                        ${myActiveOrder.status === 'picked_up' ? `
+                                            <button onclick="updateStatus('${activeOrderId}', 'on_way')" class="bg-orange-600 text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-slate-900 transition-all">
+                                                <i class="fa-solid fa-truck-fast mr-2"></i> Go for Delivery
+                                            </button>
+                                        ` : ''}
+                                        ${myActiveOrder.status === 'on_way' ? `
+                                            <div class="flex flex-col gap-4 w-full">
+                                                <div id="delivery-action-container">
+                                                    <button onclick="document.getElementById('code-input-section').classList.remove('hidden'); this.classList.add('hidden')" class="bg-green-600 text-white px-6 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-green-700 transition-all shadow-lg shadow-green-100 w-full md:w-auto">
+                                                        <i class="fa-solid fa-check-double mr-2"></i> Arrived & Delivered
+                                                    </button>
+                                                </div>
+                                                
+                                                <div id="code-input-section" class="hidden animate-in slide-in-from-bottom duration-500">
+                                                    <p class="text-[10px] font-black text-green-600 uppercase mb-3">Enter Customer's 6-Digit Code</p>
+                                                    <div class="flex gap-2">
+                                                        <input type="text" id="delivery-verify-code" maxlength="6" placeholder="------" class="flex-1 bg-white border-2 border-slate-100 rounded-xl px-4 py-3 text-lg font-black tracking-[0.5em] text-center outline-none focus:border-green-500 transition-all">
+                                                        <button onclick="verifyAndDeliver('${activeOrderId}')" class="bg-slate-900 text-white px-8 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest hover:bg-orange-600 transition-all">
+                                                            Verify
+                                                        </button>
+                                                    </div>
+                                                    <button onclick="document.getElementById('code-input-section').classList.add('hidden'); document.querySelector('#delivery-action-container button').classList.remove('hidden')" class="text-[10px] font-bold text-slate-400 mt-3 hover:text-slate-600">
+                                                        Cancel
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        activeTaskContainer.innerHTML = `<div class="text-center py-10"><p class="text-slate-400 font-bold">Wait for Orders...</p></div>`;
+                    }
+
+                    const available = data.data.filter(o => !o.rider && !o.riderId && ['pending', 'preparing', 'ready'].includes(o.status));
+                    grid.innerHTML = available.map(o => `
+                        <div class="bg-white/50 p-6 rounded-[2.5rem] border border-white group hover:border-orange-500 transition-all duration-500 ${myActiveOrder ? 'opacity-40 grayscale pointer-events-none' : ''}">
+                            <div class="flex justify-between items-start mb-4">
+                                <div><p class="text-lg font-black mt-1">${o.restaurantName || 'Restaurant'}</p></div>
+                                <div class="bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-black">Rs. ${o.totalPrice}</div>
+                            </div>
+                            <button onclick="acceptOrder('${o._id || o.id}')" ${myActiveOrder ? 'disabled' : ''} class="w-full ${myActiveOrder ? 'bg-slate-300' : 'bg-slate-900'} text-white py-4 rounded-2xl font-black text-xs uppercase tracking-[0.2em] hover:bg-orange-600 transition-all shadow-lg">Accept Request</button>
+                        </div>
+                    `).join('') || `<p class="text-center text-slate-400 font-bold py-10">No new orders.</p>`;
+                }
+            } catch (err) {}
+        }
+
+        async function acceptOrder(orderId) {
+            try {
+                const res = await fetch(`/api/v1/orders/${orderId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ status: 'accepted', rider: user._id || user.id })
+                });
+                if (res.ok) loadAvailableOrders();
+            } catch (err) {}
+        }
+
+        async function updateStatus(orderId, status) {
+            try {
+                const res = await fetch(`/api/v1/orders/${orderId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ status })
+                });
+                if (res.ok) loadAvailableOrders();
+            } catch (err) {}
+        }
+
+        async function verifyAndDeliver(orderId) {
+            const code = document.getElementById('delivery-verify-code').value;
+            if (!code || code.length !== 6) return alert('Please enter the 6-digit code');
+            
+            try {
+                const res = await fetch(`/api/v1/orders/${orderId}/verify-delivery`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ verificationCode: code })
+                });
+                const data = await res.json();
+                if (data.success) { 
+                    // Success UI for Rider
+                    const overlay = document.createElement('div');
+                    overlay.className = 'fixed inset-0 bg-green-600 z-[150] flex flex-col items-center justify-center text-white p-10 text-center animate-in fade-in duration-500';
+                    overlay.innerHTML = `
+                        <div class="w-24 h-24 bg-white/20 rounded-full flex items-center justify-center text-5xl mb-6 animate-bounce">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </div>
+                        <h1 class="text-4xl font-black mb-2 uppercase">Order Delivered!</h1>
+                        <p class="text-lg font-bold opacity-90 mb-8">Verification successful.<br>Earnings added to your wallet.</p>
+                        <button onclick="this.parentElement.remove(); location.reload();" class="bg-white text-green-600 px-10 py-4 rounded-2xl font-black uppercase tracking-widest hover:scale-105 transition-all">
+                            Back to Dashboard
+                        </button>
+                    `;
+                    document.body.appendChild(overlay);
+                    loadAvailableOrders(); 
+                    loadHistory(); 
+                }
+                else alert(data.error || 'Invalid code. Please ask the customer for the correct code.');
+            } catch (err) {
+                alert('Delivery confirmation failed');
+            }
+        }
+
+        let historyOrders = [];
+        async function loadHistory() {
+            try {
+                const res = await fetch('/api/v1/orders', { headers: { 'Authorization': `Bearer ${token}` } });
+                const data = await res.json();
+                if (data.success) {
+                    historyOrders = data.data.filter(o => (o.rider?._id || o.rider || o.riderId) === (user._id || user.id) && ['delivered', 'cancelled'].includes(o.status));
+                    renderHistoryItems(historyOrders);
+                    if (historyOrders.length > 0) document.getElementById('history-section').classList.remove('hidden');
+                }
+            } catch (err) {}
+        }
+
+        function renderHistoryItems(orders) {
+            const container = document.getElementById('history-container');
+            container.innerHTML = orders.map(o => `
+                <div class="glass p-6 rounded-[2.5rem] border-white/60 group hover:bg-slate-900 hover:text-white transition-all duration-500">
+                    <p class="text-[10px] font-black mb-1">Order #${(o._id || o.id).substring(0,8)}</p>
+                    <p class="text-xs font-black">Rs. ${o.totalPrice} • ${o.status}</p>
+                </div>
+            `).join('');
+        }
+
+        function toggleAIAssistant() { document.getElementById('ai-sidebar').classList.toggle('translate-x-full'); }
+        async function sendAIMessage(e) {
+            e.preventDefault();
+            const input = document.getElementById('ai-input'), msg = input.value.trim();
+            if (!msg) return;
+            document.getElementById('ai-messages').innerHTML += `<div class="flex justify-end"><div class="bg-orange-600 text-white p-3 rounded-xl text-xs">${msg}</div></div>`;
+            input.value = '';
+            try {
+                const res = await fetch('/api/v1/ai/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                    body: JSON.stringify({ message: msg, context: { page: 'rider-dashboard' } })
+                });
+                const data = await res.json();
+                if (data.success) document.getElementById('ai-messages').innerHTML += `<div class="flex justify-start"><div class="bg-white p-3 rounded-xl text-xs border border-slate-100">${data.data}</div></div>`;
+            } catch (err) {}
+        }
+
+        function showProfile() { 
+            document.getElementById('profileModal').classList.replace('hidden', 'flex'); 
+            // Load current user data into form
+            document.getElementById('profile-name').value = user.name || '';
+            document.getElementById('profile-phone').value = user.phone || '';
+            document.getElementById('profile-city').value = user.city || '';
+            document.getElementById('profile-address').value = user.address || '';
+            
+            // Update profile pic preview
+            const profilePic = user.riderDetails?.idCard?.picture || user.profileImage;
+            if (profilePic) {
+                document.getElementById('profile-pic-preview').src = profilePic;
+            } else {
+                document.getElementById('profile-pic-preview').src = `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(user.name)}`;
+            }
+
+            if (user.riderDetails) {
+                document.getElementById('rider-vehicle-type').value = user.riderDetails.vehicle?.type || 'bike';
+                document.getElementById('rider-model').value = user.riderDetails.vehicle?.model || '';
+                document.getElementById('rider-plate').value = user.riderDetails.vehicle?.number || '';
+                document.getElementById('rider-cnic').value = user.riderDetails.idCard?.cnicNumber || '';
+                if (user.riderDetails.idCard?.dob) {
+                    document.getElementById('rider-dob').value = user.riderDetails.idCard.dob.split('T')[0];
+                }
+                document.getElementById('rider-bank-name').value = user.riderDetails.bankDetails?.bankName || '';
+                document.getElementById('rider-bank-iban').value = user.riderDetails.bankDetails?.iban || '';
+
+                // Visual feedback for CNIC
+                updateUploadFeedback('cnicFront', user.riderDetails.idCard?.cnicFront);
+                updateUploadFeedback('cnicBack', user.riderDetails.idCard?.cnicBack);
+                
+                // Show verification documents if any
+                if (user.riderDetails.verificationDocuments) {
+                    const docs = Array.isArray(user.riderDetails.verificationDocuments) 
+                        ? user.riderDetails.verificationDocuments 
+                        : [user.riderDetails.verificationDocuments];
+                    
+                    if (docs.length > 0) {
+                        const section = document.getElementById('documents-preview-section');
+                        const grid = document.getElementById('documents-grid');
+                        section.classList.remove('hidden');
+                        grid.innerHTML = docs.map(doc => `
+                            <div class="relative group aspect-square bg-slate-100 rounded-xl overflow-hidden">
+                                <img src="${doc}" class="w-full h-full object-cover">
+                                <a href="${doc}" target="_blank" class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all">
+                                    <i class="fa-solid fa-eye text-white"></i>
+                                </a>
+                            </div>
+                        `).join('');
+                    }
+                }
+            }
+            updateProfileCompletion();
+        }
+
+        function hideProfile() { document.getElementById('profileModal').classList.replace('flex', 'hidden'); }
+
+        function updateUploadFeedback(type, hasValue) {
+            const input = document.querySelector(`input[onchange*="'${type}'"]`);
+            if (!input) return;
+            const label = input.parentElement;
+            if (hasValue) {
+                label.classList.add('bg-green-50', 'border-green-500/30');
+                label.querySelector('i').classList.replace('text-slate-300', 'text-green-500');
+                label.querySelector('span').innerText = (type === 'cnicFront' ? 'CNIC Front' : 'CNIC Back') + ' ✓';
+                label.querySelector('span').classList.replace('text-slate-400', 'text-green-600');
+            }
+        }
+
+        async function uploadProfileImage(input, type) {
+            if (!input.files || !input.files[0]) return;
+            
+            const formData = new FormData();
+            // Handle multiple files if present
+            if (input.multiple) {
+                for (let i = 0; i < input.files.length; i++) {
+                    formData.append('file', input.files[i]);
+                }
+            } else {
+                formData.append('file', input.files[0]);
+            }
+            formData.append('type', type);
+
+            try {
+                const res = await fetch('/api/v1/auth/upload-profile', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` },
+                    body: formData
+                });
+                const data = await res.json();
+                if (data.success) {
+                    const imageUrl = data.data;
+                    
+                    // Prepare update data based on type
+                    const updatePayload = {
+                        riderDetails: {
+                            ...(user.riderDetails || {})
+                        }
+                    };
+                    
+                    if (!updatePayload.riderDetails.idCard) updatePayload.riderDetails.idCard = {};
+
+                    if (type === 'photo') {
+                        updatePayload.profileImage = imageUrl;
+                        updatePayload.riderDetails.idCard.picture = imageUrl;
+                        document.getElementById('profile-pic-preview').src = imageUrl;
+                    } else if (type === 'cnicFront') {
+                        updatePayload.riderDetails.idCard.cnicFront = imageUrl;
+                    } else if (type === 'cnicBack') {
+                        updatePayload.riderDetails.idCard.cnicBack = imageUrl;
+                    } else if (type === 'document') {
+                        updatePayload.riderDetails.verificationDocuments = imageUrl;
+                    }
+                    
+                    // Persist to backend
+                    const updateRes = await fetch('/api/v1/auth/update-profile', {
+                        method: 'PUT',
+                        headers: { 
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify(updatePayload)
+                    });
+                    const updateData = await updateRes.json();
+                    
+                    if (updateData.success) {
+                        user = updateData.data;
+                        localStorage.setItem('user', JSON.stringify(user));
+                        updateNavProfile();
+                        updateProfileCompletion();
+                        
+                        if (type === 'cnicFront') updateUploadFeedback('cnicFront', true);
+                        if (type === 'cnicBack') updateUploadFeedback('cnicBack', true);
+                        if (type === 'document') showProfile(); // Refresh document grid
+                        
+                        showToast('Success', 'Image uploaded and profile updated!', 'success');
+                    } else {
+                        showToast('Error', updateData.error || 'Failed to update profile', 'error');
+                    }
+                } else {
+                    showToast('Error', data.error || 'Upload failed', 'error');
+                }
+            } catch (err) {
+                showToast('Error', 'An error occurred during upload', 'error');
+            }
+        }
+
+        document.getElementById('profileForm').onsubmit = async (e) => {
+            e.preventDefault();
+            
+            const name = document.getElementById('profile-name').value;
+            const phone = document.getElementById('profile-phone').value;
+            const city = document.getElementById('profile-city').value;
+            const address = document.getElementById('profile-address').value;
+
+            // Name validation: only characters and spaces
+            const nameRegex = /^[A-Za-z\s]+$/;
+            if (!nameRegex.test(name)) {
+                return showToast('Error', 'Name must contain only characters and spaces', 'error');
+            }
+
+            // Phone validation: only digits
+            const phoneRegex = /^[0-9]{11}$/;
+            if (!phoneRegex.test(phone)) {
+                return showToast('Error', 'Phone number must be exactly 11 digits', 'error');
+            }
+
+            const plateNumber = document.getElementById('rider-plate').value;
+            const cnicNumber = document.getElementById('rider-cnic').value;
+
+            // Plate Number validation: Alphanumeric and hyphens only
+            const plateRegex = /^[A-Z0-9-]+$/;
+            if (!plateRegex.test(plateNumber)) {
+                return showToast('Error', 'Plate number must not contain spaces or special characters except hyphens', 'error');
+            }
+
+            // CNIC validation: XXXXX-XXXXXXX-X format
+            const cnicRegex = /^[0-9]{5}-[0-9]{7}-[0-9]{1}$/;
+            if (!cnicRegex.test(cnicNumber)) {
+                return showToast('Error', 'CNIC must be in XXXXX-XXXXXXX-X format', 'error');
+            }
+
+            const ibanNumber = document.getElementById('rider-bank-iban').value;
+            // IBAN validation: PK + 22 digits/chars (total 24)
+            const ibanRegex = /^PK[0-9]{2}[A-Z0-9]{20}$/;
+            if (ibanNumber && !ibanRegex.test(ibanNumber)) {
+                return showToast('Error', 'IBAN must start with PK followed by 22 characters (Total 24)', 'error');
+            }
+
+            const btn = e.target.querySelector('button[type="submit"]');
+            const originalText = btn.innerText;
+            btn.innerText = 'Saving...';
+            btn.disabled = true;
+
+            const profileData = {
+                name: name,
+                phone: phone,
+                city: city,
+                address: address,
+                riderDetails: {
+                    ...(user.riderDetails || {}),
+                    vehicle: {
+                        ...(user.riderDetails?.vehicle || {}),
+                        type: document.getElementById('rider-vehicle-type').value,
+                        model: document.getElementById('rider-model').value,
+                        number: document.getElementById('rider-plate').value
+                    },
+                    idCard: {
+                        ...(user.riderDetails?.idCard || {}),
+                        cnicNumber: document.getElementById('rider-cnic').value,
+                        dob: document.getElementById('rider-dob').value
+                    },
+                    bankDetails: {
+                        ...(user.riderDetails?.bankDetails || {}),
+                        bankName: document.getElementById('rider-bank-name').value,
+                        iban: document.getElementById('rider-bank-iban').value
+                    }
+                }
+            };
+
+            try {
+                const res = await fetch('/api/v1/auth/update-profile', {
+                    method: 'PUT',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(profileData)
+                });
+                const data = await res.json();
+                if (data.success) {
+                    user = data.data;
+                    localStorage.setItem('user', JSON.stringify(user));
+                    updateNavProfile();
+                    updateProfileCompletion();
+                    showToast('Success', 'Profile updated successfully!', 'success');
+                    hideProfile();
+                } else {
+                    showToast('Error', data.error || 'Failed to update profile', 'error');
+                }
+            } catch (err) {
+                showToast('Error', 'Failed to update profile', 'error');
+            } finally {
+                btn.innerText = originalText;
+                btn.disabled = false;
+            }
+        };
+
+        function updateProfileCompletion() {
+            if (!user) return;
+            let fields = 0;
+            const total = 8; // Aligned with backend: name, phone, address, city, profileImage, vehicleNumber, cnicFront, cnicBack
+            
+            if (user.name) fields++;
+            if (user.phone) fields++;
+            if (user.address) fields++;
+            if (user.city) fields++;
+            if (user.profileImage || user.riderDetails?.idCard?.picture) fields++;
+            if (user.riderDetails?.vehicle?.number) fields++;
+            if (user.riderDetails?.idCard?.cnicFront) fields++;
+            if (user.riderDetails?.idCard?.cnicBack) fields++;
+
+            const percentage = Math.round((fields / total) * 100);
+            const bar = document.getElementById('profile-completion-bar');
+            const dashBar = document.getElementById('dashboard-completion-bar');
+            const text = document.getElementById('profile-completion-text');
+            const dashText = document.getElementById('dashboard-completion-text');
+            
+            if (bar) bar.style.width = `${percentage}%`;
+            if (dashBar) dashBar.style.width = `${percentage}%`;
+            if (text) text.innerText = `${percentage}% Complete`;
+            if (dashText) dashText.innerText = `${percentage}%`;
+        }
+
+        function showToast(title, desc, type) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-title').innerText = title;
+            document.getElementById('toast-desc').innerText = desc;
+            
+            // Set icon based on type
+            const iconContainer = document.getElementById('toast-icon');
+            const icon = iconContainer.querySelector('i');
+            if (type === 'success') {
+                iconContainer.className = 'w-10 h-10 bg-green-100 rounded-xl flex items-center justify-center text-green-600';
+                icon.className = 'fa-solid fa-circle-check';
+            } else if (type === 'error') {
+                iconContainer.className = 'w-10 h-10 bg-red-100 rounded-xl flex items-center justify-center text-red-600';
+                icon.className = 'fa-solid fa-circle-xmark';
+            } else {
+                iconContainer.className = 'w-10 h-10 bg-orange-100 rounded-xl flex items-center justify-center text-orange-600';
+                icon.className = 'fa-solid fa-bell';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 5000);
+        }
+
+        function logout() { localStorage.clear(); window.location.href = 'login.html'; }
+        function playNotificationSound(type) { new Audio('https://assets.mixkit.co/active_storage/sfx/2358/2358-preview.mp3').play().catch(() => {}); }
+
+        updateNavProfile();
+        updateProfileCompletion();
+        initMap();
+        loadAvailableOrders();
+        loadHistory();
+        setInterval(loadAvailableOrders, 10000);
+    </script>
+</body>
+</html>
